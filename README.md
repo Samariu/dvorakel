@@ -16,11 +16,12 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Quotes don't repeat**: about 940 in English and 1,000 in German. A quote counts as used once you type its first key (finished or
   not). You get quotes you haven't typed yet first; the test screen shows how many of the chosen length are left.
   When all are used, it repeats the ones you typed longest ago.
-- **Error handling**: Monkeytype-style by default (errors shown in red, backspace allowed, Ctrl+Backspace deletes a
-  word). There is also a *no-backspace* mode where mistakes can't be corrected. In that mode a letter typed where the
+- **Error handling**: errors shown in red, backspace allowed, Ctrl+Backspace deletes a word. A letter typed where the
   space belongs takes the space's place: it is shown in red between the words, counts as one error, and the next word
-  starts empty. (So if you forget a space and keep typing, the next word is shifted by one letter and is wrong too.)
-  The test ends as soon as the last word is complete.
+  starts empty (a space typed right after it is ignored; Backspace removes it again). A space typed before the word is
+  finished is a wrong character at that position, not a skip to the next word. There is also a *no-backspace* mode
+  where mistakes can't be corrected. (A forgotten letter or space shifts your typing by one slot; typing the letter the
+  caret is on gets you back in sync.) In no-backspace mode the test ends as soon as the last word is complete.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.

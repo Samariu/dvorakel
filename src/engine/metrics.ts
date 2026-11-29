@@ -29,9 +29,19 @@ export function countChars(words: string[], typed: string[], finishedByTime: boo
 
 export const isTyping = (k: Keystroke) => k[3] === K_CHAR || k[3] === K_SPACE || k[3] === K_MISSED_SPACE;
 
-/** Words whose space was replaced by a letter (no-backspace mode). */
-export function missedSpaceWords(ks: Keystroke[]): Set<number> {
-  return new Set(ks.filter((k) => k[3] === K_MISSED_SPACE).map((k) => k[1]));
+/**
+ * Words whose space is (still) replaced by a letter. A gap can be backspaced
+ * away and the space typed afterwards, so the last way each word was left counts.
+ */
+export function missedSpaceWords(ks: Keystroke[], typed: string[]): Set<number> {
+  const out = new Set<number>();
+  for (const k of ks) {
+    if (k[3] === K_MISSED_SPACE) out.add(k[1]);
+    else if (k[3] === K_SPACE) out.delete(k[1]);
+  }
+  // Backed into the gap and not left again yet.
+  for (const w of out) if (w >= typed.length - 1) out.delete(w);
+  return out;
 }
 
 /**
@@ -59,6 +69,8 @@ export function computeResult(
   finishedByTime: boolean,
 ): SessionResult {
   const typing = ks.filter(isTyping);
+  const missedSpace = missedSpaceWords(ks, typed);
+  const counts = countChars(words, typed, finishedByTime);
   const correctKs = typing.filter((k) => keystrokeCorrect(k, words)).length;
   // Round instead of ceil, so the last bucket is 0.5–1.5 s long. A bucket of a
   // few milliseconds would otherwise be extrapolated to a huge raw speed.
@@ -85,21 +97,17 @@ export function computeResult(
   const rawPerSec = rawSeries.map((n, i) => n * 12 * (i === seconds - 1 ? lastScale : 1));
   const full = seconds > 2 ? rawPerSec.slice(0, -1) : rawPerSec;
   return {
-    wpm: round1(perMinute(wpmChars(words, typed, finishedByTime, missedSpaceWords(ks)), durationMs)),
+    wpm: round1(perMinute(wpmChars(words, typed, finishedByTime, missedSpace), durationMs)),
     raw: round1(perMinute(typing.length, durationMs)),
     acc: typing.length ? round1((100 * correctKs) / typing.length) : 0,
     consistency: round1(consistency(full)),
     durationMs: Math.round(durationMs),
-    chars: withMissedSpaces(countChars(words, typed, finishedByTime), ks),
+    // A letter typed in a space's slot is an incorrect character.
+    chars: { ...counts, incorrect: counts.incorrect + missedSpace.size },
     wpmSeries,
     rawSeries: rawPerSec.map(round1),
     errSeries,
   };
-}
-
-/** A letter typed in a space's slot is an incorrect character. */
-function withMissedSpaces(c: CharCounts, ks: Keystroke[]): CharCounts {
-  return { ...c, incorrect: c.incorrect + ks.filter((k) => k[3] === K_MISSED_SPACE).length };
 }
 
 /** 100 = perfectly even speed; based on the coefficient of variation. */

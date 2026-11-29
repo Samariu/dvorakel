@@ -17,7 +17,7 @@ export const K_SPACE = 1;
 export const K_BACK = 2;
 export const K_WORD_BACK = 3;
 /**
- * No-backspace mode: a letter typed where the space belonged. It takes the
+ * A letter typed where the space belonged. It takes the
  * space's slot (one wrong keystroke at the end of word `w`) and word `w + 1`
  * starts empty. Sessions recorded before this rule used the letter as the
  * first character of word `w + 1` instead.

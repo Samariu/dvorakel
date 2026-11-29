@@ -322,7 +322,7 @@ export function TestView({ settings, update, sessions, drill, clearDrill, onSave
   }
 
   const liveWpm =
-    elapsed > 1000 ? Math.round((wpmChars(session.words, session.typed, true, missedSpaceWords(session.ks)) / 5) * (60000 / elapsed)) : 0;
+    elapsed > 1000 ? Math.round((wpmChars(session.words, session.typed, true, missedSpaceWords(session.ks, session.typed)) / 5) * (60000 / elapsed)) : 0;
   const progress =
     mode.kind === 'time' && !drill
       ? String(Math.max(0, Math.ceil((mode.seconds * 1000 - elapsed) / 1000)))
