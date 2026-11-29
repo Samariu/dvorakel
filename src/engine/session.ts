@@ -21,7 +21,7 @@ export class TypingSession {
   readonly typed: string[] = [''];
   wordIndex = 0;
   readonly ks: Keystroke[] = [];
-  /** No-backspace mode: word index → letter typed in the space after it. */
+  /** Word index → letter typed in the space after it. */
   readonly gaps = new Map<number, string>();
   startT: number | null = null;
   endT: number | null = null;
@@ -54,14 +54,19 @@ export class TypingSession {
     return (this.endT ?? now) - this.startT;
   }
 
-  /** Type one character (space submits the current word). */
+  /**
+   * Type one character. A space submits the current word once all of its
+   * letters are typed; earlier, it is a wrong character at that position.
+   * (Not in no-backspace mode: there an early space still submits the word,
+   * otherwise a single dropped letter would shift every following word.)
+   */
   typeChar(ch: string, t: number): void {
     if (this.finished) return;
     if (this.tick(t)) return;
     const w = this.wordIndex;
     const cur = this.typed[w];
-    if (ch === ' ') {
-      if (cur.length === 0) return; // no skipping words with space
+    const target = this.words[w];
+    if (ch === ' ' && (cur.length >= target.length || (this.noBackspace && cur.length > 0))) {
       this.start(t);
       this.record(t, w, cur.length, K_SPACE, ' ');
       if (w === this.words.length - 1) {
@@ -73,10 +78,11 @@ export class TypingSession {
       this.maybeExtend();
       return;
     }
+    if (ch === ' ' && cur.length === 0) return; // no skipping words, double spaces are ignored
     const isLast = w === this.words.length - 1;
-    if (this.noBackspace && !isLast && cur.length >= this.words[w].length) {
-      // Mistakes can't be fixed, so a letter instead of the space takes the
-      // space's slot (one error, shown in the gap) and the next word starts empty.
+    if (!isLast && cur.length >= target.length) {
+      // A letter instead of the space takes the space's slot (one error, shown
+      // in the gap) and the next word starts empty.
       this.start(t);
       this.record(t, w, cur.length, K_MISSED_SPACE, ch);
       this.gaps.set(w, ch);
@@ -108,6 +114,7 @@ export class TypingSession {
     } else if (this.canGoBack()) {
       this.typed.pop();
       this.wordIndex--;
+      this.gaps.delete(this.wordIndex);
       this.record(t, this.wordIndex, this.typed[this.wordIndex].length, K_BACK, '');
     }
   }
@@ -122,6 +129,7 @@ export class TypingSession {
       this.typed.pop();
       this.wordIndex--;
       w = this.wordIndex;
+      this.gaps.delete(w);
     }
     this.record(t, w, this.typed[w].length, K_WORD_BACK, '');
     this.typed[w] = '';
@@ -145,7 +153,7 @@ export class TypingSession {
 
   private canGoBack(): boolean {
     const p = this.wordIndex - 1;
-    return p >= 0 && this.typed[p] !== this.words[p];
+    return p >= 0 && (this.typed[p] !== this.words[p] || this.gaps.has(p));
   }
 
   private start(t: number) {

@@ -80,11 +80,42 @@ describe('TypingSession', () => {
     expect(s.elapsedMs(5000)).toBe(1000);
   });
 
-  it('records missed characters for premature spaces', () => {
+  it('a premature space is a wrong character and stays in the word', () => {
     const s = new TypingSession(['hello', 'x']);
-    typeAll(s, 'hel x');
+    typeAll(s, 'hel o x');
+    expect(s.typed).toEqual(['hel o', 'x']);
+    expect(s.finished).toBe(true);
     const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
-    expect(r.chars.missed).toBe(2);
+    expect(r.chars).toEqual({ correct: 5, incorrect: 1, extra: 0, missed: 0 });
+  });
+
+  it('a letter instead of the space is one error and starts the next word', () => {
+    const s = new TypingSession(['the', 'cat']);
+    typeAll(s, 'thexcat');
+    expect(s.typed).toEqual(['the', 'cat']);
+    expect(s.gaps).toEqual(new Map([[0, 'x']]));
+    expect(s.finished).toBe(true);
+    const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
+    expect(r.chars).toEqual({ correct: 6, incorrect: 1, extra: 0, missed: 0 });
+  });
+
+  it('a space right after a gap is ignored', () => {
+    const s = new TypingSession(['the', 'cat']);
+    typeAll(s, 'thex cat');
+    expect(s.typed).toEqual(['the', 'cat']);
+    expect(s.finished).toBe(true);
+  });
+
+  it('backspace removes a gap and the space can be typed then', () => {
+    const s = new TypingSession(['the', 'cat', 'sat']);
+    typeAll(s, 'thex\b cat ');
+    expect(s.gaps.size).toBe(0);
+    expect(s.typed).toEqual(['the', 'cat', '']);
+    const r = computeResult(s.words, s.typed, s.ks, 1000, true);
+    // The space was fixed: credited for WPM, not an incorrect char; still an error for accuracy.
+    expect(r.chars.incorrect).toBe(0);
+    expect(r.acc).toBeLessThan(100);
+    expect(r.wpm).toBeCloseTo((8 / 5) * 60, 1);
   });
 
   it('does not allow skipping a word with space', () => {
@@ -168,10 +199,12 @@ describe('no-backspace mode', () => {
     expect(s.finished).toBe(true);
   });
 
-  it('keeps normal-mode extra letters at the end of a word', () => {
-    const s = new TypingSession(['ab', 'cd']);
-    typeAll(s, 'abx');
-    expect(s.typed).toEqual(['abx']);
+  it('an early space still submits the word, so a dropped letter does not shift the rest', () => {
+    const s = new TypingSession(['the', 'cat', 'sat'], { noBackspace: true });
+    typeAll(s, 'te cat sat');
+    expect(s.typed).toEqual(['te', 'cat', 'sat']);
+    const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
+    expect(r.chars.missed).toBe(1);
   });
 });
 
