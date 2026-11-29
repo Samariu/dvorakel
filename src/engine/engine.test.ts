@@ -174,15 +174,15 @@ describe('no-backspace mode', () => {
     expect(r.wpm).toBeCloseTo((6 / 5) * (60000 / 600), 1);
   });
 
-  it('a forgotten space shifts the rest of the next word', () => {
+  it('a forgotten space shifts the next word until the caret is followed again', () => {
     const s = new TypingSession(['the', 'cat', 'sat'], { noBackspace: true });
-    typeAll(s, 'thecat sat');
-    // 'c' fills the gap, so 'cat' is typed as 'at' + the space.
+    // 'c' fills the gap, 'at' lands on 'ca', then the 't' the caret asks for.
+    typeAll(s, 'thecatt sat');
     expect(s.gaps.get(0)).toBe('c');
-    expect(s.typed).toEqual(['the', 'at', 'sat']);
+    expect(s.typed).toEqual(['the', 'att', 'sat']);
     expect(s.finished).toBe(true);
     const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
-    expect(r.chars).toEqual({ correct: 6, incorrect: 3, extra: 0, missed: 1 });
+    expect(r.chars).toEqual({ correct: 7, incorrect: 3, extra: 0, missed: 0 });
   });
 
   it('ends on the last word once it is complete, even with a mistake', () => {
@@ -199,12 +199,15 @@ describe('no-backspace mode', () => {
     expect(s.finished).toBe(true);
   });
 
-  it('an early space still submits the word, so a dropped letter does not shift the rest', () => {
-    const s = new TypingSession(['the', 'cat', 'sat'], { noBackspace: true });
-    typeAll(s, 'te cat sat');
-    expect(s.typed).toEqual(['te', 'cat', 'sat']);
+  it('an early space is a wrong char; typing what the caret expects stays in sync', () => {
+    const s = new TypingSession(['the', 'cat'], { noBackspace: true });
+    // 'e' forgotten: the space takes its slot, a second space ends the word.
+    typeAll(s, 'th  cat');
+    expect(s.typed).toEqual(['th ', 'cat']);
+    expect(s.gaps.size).toBe(0);
+    expect(s.finished).toBe(true);
     const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
-    expect(r.chars.missed).toBe(1);
+    expect(r.chars).toEqual({ correct: 5, incorrect: 1, extra: 0, missed: 0 });
   });
 });
 

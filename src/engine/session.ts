@@ -57,8 +57,6 @@ export class TypingSession {
   /**
    * Type one character. A space submits the current word once all of its
    * letters are typed; earlier, it is a wrong character at that position.
-   * (Not in no-backspace mode: there an early space still submits the word,
-   * otherwise a single dropped letter would shift every following word.)
    */
   typeChar(ch: string, t: number): void {
     if (this.finished) return;
@@ -66,7 +64,7 @@ export class TypingSession {
     const w = this.wordIndex;
     const cur = this.typed[w];
     const target = this.words[w];
-    if (ch === ' ' && (cur.length >= target.length || (this.noBackspace && cur.length > 0))) {
+    if (ch === ' ' && cur.length >= target.length) {
       this.start(t);
       this.record(t, w, cur.length, K_SPACE, ' ');
       if (w === this.words.length - 1) {

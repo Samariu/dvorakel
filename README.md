@@ -20,9 +20,8 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   space belongs takes the space's place: it is shown in red between the words, counts as one error, and the next word
   starts empty (a space typed right after it is ignored; Backspace removes it again). A space typed before the word is
   finished is a wrong character at that position, not a skip to the next word. There is also a *no-backspace* mode
-  where mistakes can't be corrected. There an early space still ends the word, so a dropped letter costs one word, not
-  every word after it. (If you forget a space and keep typing, the next word is shifted by one letter and is wrong too.)
-  The test ends as soon as the last word is complete.
+  where mistakes can't be corrected. (A forgotten letter or space shifts your typing by one slot; typing the letter the
+  caret is on gets you back in sync.) In no-backspace mode the test ends as soon as the last word is complete.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
