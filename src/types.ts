@@ -1,6 +1,7 @@
 export type Lang = 'en' | 'de';
 
-export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word'; key: string };
+/** `transition`: last char of a word → space → first char of the next, keyed like `e t`. */
+export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word' | 'transition'; key: string };
 
 export type ModeSpec =
   | { kind: 'time'; seconds: number }

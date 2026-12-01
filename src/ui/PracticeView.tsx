@@ -17,16 +17,25 @@ const SECTIONS: { kind: StatKind; title: string; sub: string; unit: string }[] =
   { kind: 'trigrams', title: 'Letter triples', sub: 'Time across three letters, e.g. “sch”, “the”, “ung”.', unit: 'ms' },
   { kind: 'chars', title: 'Characters', sub: 'Time to reach each character and how often it is missed.', unit: 'ms' },
   { kind: 'words', title: 'Words', sub: 'Average time per character within the word.', unit: 'ms/char' },
+  {
+    kind: 'transitions',
+    title: 'Word transitions',
+    sub: 'Last letter → space → first letter of the next word, e.g. “e␣t”. Mistakes include a letter typed instead of the space.',
+    unit: 'ms',
+  },
 ];
 
 const SHOW = 10;
+
+/** ms per 1000 chars → seconds, e.g. "1.2 s". */
+const fmtCost = (ms: number) => (ms >= 95 ? `${(ms / 1000).toFixed(1)} s` : `${Math.max(1, Math.round(ms))} ms`);
 const MIN_KEYSTROKES = 400;
 
 export function PracticeView({ settings, update, sessions, onStart }: Props) {
   const lang = settings.lang;
   const report = useMemo(() => {
     if (!sessions) return null;
-    return weaknessReport(sessions.filter((s) => s.lang === lang));
+    return weaknessReport(sessions.filter((s) => s.lang === lang), lang);
   }, [sessions, lang]);
 
   if (!report) return <div className="empty">Loading…</div>;
@@ -45,7 +54,7 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
       <h2 className="page-title">Practice · {langName}</h2>
       <p className="page-sub">
         Based on your last {report.sessions} {langName} session{report.sessions === 1 ? '' : 's'}
-        {report.abandoned > 0 && ` (${report.abandoned} of them abandoned)`}, {report.keystrokes.toLocaleString()} keystrokes. Recent sessions count more. Weakness = how much slower than your typical item, plus a penalty for mistakes.
+        {report.abandoned > 0 && ` (${report.abandoned} of them abandoned)`}, {report.keystrokes.toLocaleString()} keystrokes. Recent sessions count more; drills don't count, because repeated items look faster there than in normal text. Ranked by the time an item costs you in everyday text: how often it occurs × how much slower (or more error-prone) it is than your typical item.
         Switch EN/DE in the header.
       </p>
 
@@ -116,6 +125,9 @@ function WeaknessTable({ items, unit, onDrill }: { items: Weakness[]; unit: stri
         <thead>
           <tr>
             <th>item</th>
+            <th className="num" title="Time lost per 1000 characters of everyday text (frequency × extra time, mistakes included)">
+              lost /1k chars
+            </th>
             <th className="num">{unit}</th>
             <th className="num">vs. typical</th>
             <th className="num">errors</th>
@@ -128,7 +140,10 @@ function WeaknessTable({ items, unit, onDrill }: { items: Weakness[]; unit: stri
             const rel = Math.round((w.slowness - 1) * 100);
             return (
               <tr key={w.key}>
-                <td className="key">{w.key === ' ' ? '␣' : w.key}</td>
+                <td className="key">{w.key.replace(/ /g, '␣')}</td>
+                <td className="num" title={`occurs ${w.perK < 0.1 ? '<0.1' : w.perK.toFixed(1)}× per 1000 characters`}>
+                  {fmtCost(w.cost)}
+                </td>
                 <td className="num">{Math.round(w.ms)}</td>
                 <td className="num">
                   <span className="bar-cell">
