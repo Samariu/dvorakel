@@ -1,10 +1,12 @@
-import type { Lang, QuoteLength, SessionRecord } from '../types';
+import type { Lang, QuoteLength, QuoteSource, SessionRecord } from '../types';
 import enWords from './en/words.json';
 import deWords from './de/words.json';
 import enLit from './en/literature.json';
 import deLit from './de/literature.json';
 import enModern from './en/modern.json';
 import deModern from './de/modern.json';
+import enTatoeba from './en/tatoeba.json';
+import deTatoeba from './de/tatoeba.json';
 
 export type Rng = () => number;
 
@@ -16,9 +18,21 @@ export interface Quote {
   kind: 'literature' | 'modern';
 }
 
+type Sourced = { text: string; source: string };
+const modern = (texts: Sourced[]): Quote[] => texts.map((t) => ({ ...t, kind: 'modern' }));
+
 const QUOTES: Record<Lang, Quote[]> = {
-  en: [...(enLit as Quote[]), ...(enModern as string[]).map((text) => ({ text, source: 'Everyday sentence', kind: 'modern' as const }))],
-  de: [...(deLit as Quote[]), ...(deModern as string[]).map((text) => ({ text, source: 'Alltagssatz', kind: 'modern' as const }))],
+  en: [
+    ...(enLit as Quote[]),
+    ...(enModern as string[]).map((text) => ({ text, source: 'Everyday sentence', kind: 'modern' as const })),
+    // Everyday sentences by native speakers from Tatoeba (CC BY 2.0 FR), joined to quote length.
+    ...modern(enTatoeba as Sourced[]),
+  ],
+  de: [
+    ...(deLit as Quote[]),
+    ...(deModern as string[]).map((text) => ({ text, source: 'Alltagssatz', kind: 'modern' as const })),
+    ...modern(deTatoeba as Sourced[]),
+  ],
 };
 
 export const POOL_SIZES = [200, 1000, 5000] as const;
@@ -126,15 +140,20 @@ export function quoteUsage(sessions: SessionRecord[]): Map<string, number> {
   return used;
 }
 
-function fitting(lang: Lang, length: QuoteLength): Quote[] {
-  const all = QUOTES[lang];
+function fitting(lang: Lang, length: QuoteLength, source: QuoteSource): Quote[] {
+  const all = source === 'any' ? QUOTES[lang] : QUOTES[lang].filter((q) => (q.kind === 'modern') === (source === 'modern'));
   const fit = length === 'any' ? all : all.filter((q) => quoteLength(q) === length);
   return fit.length ? fit : all;
 }
 
 /** How many quotes of this length there are and how many you haven't started yet. */
-export function quotePoolInfo(lang: Lang, length: QuoteLength, used: ReadonlyMap<string, number>): { total: number; fresh: number } {
-  const fit = fitting(lang, length);
+export function quotePoolInfo(
+  lang: Lang,
+  length: QuoteLength,
+  used: ReadonlyMap<string, number>,
+  source: QuoteSource = 'any',
+): { total: number; fresh: number } {
+  const fit = fitting(lang, length, source);
   return { total: fit.length, fresh: fit.filter((q) => !used.has(keyOf(q))).length };
 }
 
@@ -142,8 +161,14 @@ export function quotePoolInfo(lang: Lang, length: QuoteLength, used: ReadonlyMap
  * A quote you haven't started yet. Once all of this length are used, one of
  * the quarter you used longest ago, so repeats are as far apart as possible.
  */
-export function pickQuote(lang: Lang, length: QuoteLength, used: ReadonlyMap<string, number> = new Map(), rnd: Rng = Math.random): Quote {
-  const fit = fitting(lang, length);
+export function pickQuote(
+  lang: Lang,
+  length: QuoteLength,
+  used: ReadonlyMap<string, number> = new Map(),
+  source: QuoteSource = 'any',
+  rnd: Rng = Math.random,
+): Quote {
+  const fit = fitting(lang, length, source);
   const fresh = fit.filter((q) => !used.has(keyOf(q)));
   if (fresh.length) return pick(fresh, rnd);
   const oldest = [...fit].sort((a, b) => used.get(keyOf(a))! - used.get(keyOf(b))!);

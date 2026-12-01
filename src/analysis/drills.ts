@@ -19,7 +19,24 @@ export function candidatesFor(lang: Lang, target: DrillTarget): string[] {
     }
     case 'char':
       return charCandidates(dict, key);
+    case 'transition':
+      return transitionCandidates(dict, key);
   }
+}
+
+/** Word pairs "x y" where x ends with the first char of the key and y starts with the second. */
+function transitionCandidates(dict: string[], key: string): string[] {
+  const [a, b] = [key[0], key[key.length - 1]];
+  const base = dict.slice(0, 3000);
+  const ends = LETTER.test(a) ? base.filter((w) => w.endsWith(a) && w.length > 1) : base.slice(0, 200).map((w) => w + a);
+  let starts: string[];
+  if (!LETTER.test(b)) starts = base.slice(0, 200).map((w) => b + w);
+  else if (b !== b.toLowerCase()) {
+    const caps = base.filter((w) => w.startsWith(b));
+    starts = caps.length >= 5 ? caps : base.filter((w) => w.startsWith(b.toLowerCase())).map(capitalise);
+  } else starts = base.filter((w) => w.startsWith(b) && w.length > 1);
+  if (!ends.length || !starts.length) return [];
+  return Array.from({ length: MAX_CANDIDATES }, (_, i) => `${ends[i % Math.min(ends.length, 25)]} ${starts[(i * 7) % Math.min(starts.length, 25)]}`);
 }
 
 function firstN<T>(arr: T[], n: number): T[] {
@@ -80,12 +97,14 @@ export function drillWords(lang: Lang, targets: DrillTarget[], length = 50, rnd:
     const j = Math.floor(rnd() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
-  return out;
+  // Transition candidates are word pairs.
+  return out.flatMap((w) => w.split(' '));
 }
 
+const TARGET_KIND = { chars: 'char', bigrams: 'bigram', trigrams: 'trigram', words: 'word', transitions: 'transition' } as const;
+
 export function toTarget(w: Weakness): DrillTarget {
-  const kind = w.kind === 'chars' ? 'char' : w.kind === 'bigrams' ? 'bigram' : w.kind === 'trigrams' ? 'trigram' : 'word';
-  return { kind, key: w.key };
+  return { kind: TARGET_KIND[w.kind], key: w.key };
 }
 
 /** A mixed drill from the strongest signals in the report. */
@@ -95,10 +114,12 @@ export function smartTargets(r: WeaknessReport): DrillTarget[] {
     ...r.trigrams.slice(0, 2),
     ...r.words.slice(0, 3),
     ...r.chars.slice(0, 2),
+    ...r.transitions.slice(0, 2),
   ].map(toTarget);
 }
 
 export function targetLabel(t: DrillTarget): string {
+  if (t.kind === 'transition') return t.key.replace(' ', '␣');
   return t.kind === 'word' ? t.key : t.kind === 'char' ? `“${t.key}”` : `-${t.key}-`;
 }
 

@@ -1,6 +1,7 @@
 export type Lang = 'en' | 'de';
 
-export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word'; key: string };
+/** `transition`: last char of a word → space → first char of the next, keyed like `e t`. */
+export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word' | 'transition'; key: string };
 
 export type ModeSpec =
   | { kind: 'time'; seconds: number }
@@ -10,6 +11,9 @@ export type ModeSpec =
   | { kind: 'drill'; label: string; targets: DrillTarget[] };
 
 export type QuoteLength = 'short' | 'medium' | 'long' | 'any';
+
+/** Which quotes to draw from: everyday sentences, old literature, or both. */
+export type QuoteSource = 'modern' | 'classic' | 'any';
 
 /** Keystroke kinds stored compactly in session records. */
 export const K_CHAR = 0;

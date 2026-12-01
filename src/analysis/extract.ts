@@ -14,6 +14,11 @@ export interface Extracted {
   trigrams: Sample[];
   /** For words, `ms` is milliseconds per character. */
   words: Sample[];
+  /**
+   * Last character of a word → space → first character of the next word,
+   * keyed like `e t`. `ms` spans both steps.
+   */
+  transitions: Sample[];
 }
 
 /** Gaps longer than this are pauses, not typing speed. */
@@ -31,8 +36,10 @@ export function wordCore(w: string): string {
  * Only the first attempt at each position counts; retypes after backspace do not.
  */
 export function extract(words: string[], typed: string[], ks: Keystroke[]): Extracted {
-  const out: Extracted = { chars: [], bigrams: [], trigrams: [], words: [] };
+  const out: Extracted = { chars: [], bigrams: [], trigrams: [], words: [], transitions: [] };
   const visited = new Set<string>();
+  /** Word indices whose following transition already has a sample. */
+  const doneTransition = new Set<number>();
   const ok = ks.map((k) => keystrokeCorrect(k, words));
 
   /** Is keystroke j a correct char at (w, c)? */
@@ -44,7 +51,16 @@ export function extract(words: string[], typed: string[], ks: Keystroke[]): Extr
     // A letter in the space's slot is an error on the space, which is not a
     // drillable character. (Older sessions used the letter for the next word;
     // their next keystrokes start at char 1, so only that one sample is lost.)
-    if (kind === K_MISSED_SPACE) continue;
+    if (kind === K_MISSED_SPACE) {
+      // …but it is an error on the transition to the next word.
+      const next = words[w + 1];
+      const cur = words[w];
+      if (next && cur && !doneTransition.has(w)) {
+        doneTransition.add(w);
+        out.transitions.push({ key: `${cur[cur.length - 1]} ${next[0]}`, err: true });
+      }
+      continue;
+    }
     const target = words[w] ?? '';
     if ((kind !== K_CHAR && kind !== K_SPACE) || c >= target.length) continue;
     const pos = `${w}:${c}`;
@@ -61,6 +77,21 @@ export function extract(words: string[], typed: string[], ks: Keystroke[]): Extr
     const timed = correct && prevOk && gap < MAX_GAP_MS;
 
     out.chars.push({ key: expected, ms: timed ? gap : undefined, err: !correct });
+
+    // First letter of a word after a correct space after a correct last letter.
+    if (c === 0 && w >= 1 && !doneTransition.has(w - 1) && i >= 2) {
+      const prevWord = words[w - 1] ?? '';
+      const sp = ks[i - 1];
+      if (sp[3] === K_SPACE && sp[1] === w - 1 && ok[i - 1] && correctCharAt(i - 2, w - 1, prevWord.length - 1)) {
+        doneTransition.add(w - 1);
+        const span = t - ks[i - 2][0];
+        out.transitions.push({
+          key: `${prevWord[prevWord.length - 1]} ${expected}`,
+          ms: correct && span < 2 * MAX_GAP_MS ? span : undefined,
+          err: !correct,
+        });
+      }
+    }
 
     if (c >= 1 && correctCharAt(i - 1, w, c - 1)) {
       const bi = (target[c - 1] + expected).toLowerCase();

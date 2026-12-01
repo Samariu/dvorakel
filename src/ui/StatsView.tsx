@@ -4,6 +4,7 @@ import { deleteSession } from '../data/db';
 import type { ChartLayers, Settings, StatsLayers } from '../data/settings';
 import { addDays, dateKey, type StreakState } from '../streak/streak';
 import type { SessionRecord } from '../types';
+import { practiceBuckets } from '../analysis/progress';
 import { Calendar, LineChart, type CalendarDay, type Series } from './charts';
 import { fmtDate, fmtDuration, modeKey, modeLabel } from './format';
 
@@ -181,6 +182,8 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
         />
       </div>
 
+      <PracticeTimeCard sessions={sessions.filter((s) => lang === 'all' || s.lang === lang)} />
+
       <div className="grid" style={{ marginBottom: 16 }}>
         <div className="card">
           <h3>Accuracy per session</h3>
@@ -327,4 +330,30 @@ function buildCalendar(sessions: SessionRecord[], streak: StreakState): Calendar
     weeks.push(col);
   }
   return weeks;
+}
+
+const fmtHours = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')} h`);
+
+/** Speed and accuracy over hours practised instead of over sessions. */
+function PracticeTimeCard({ sessions }: { sessions: SessionRecord[] }) {
+  const { sizeMin, buckets } = useMemo(() => practiceBuckets(sessions), [sessions]);
+  if (buckets.filter((b) => b.tests > 0).length < 3) return null;
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h3>Progress per practice time</h3>
+      <p className="sub">
+        Average speed of your tests per {fmtHours(sizeMin)} of practice (tests, drills and abandoned tests all count as practice). Gaps
+        between days don't stretch the curve, so plateaus and progress per hour show honestly.
+      </p>
+      <LineChart
+        ariaLabel="Speed per practice time"
+        height={200}
+        xLabels={buckets.map(
+          (b) => `${fmtHours(b.untilMin - sizeMin)}–${fmtHours(b.untilMin)} practised · ${b.tests} test${b.tests === 1 ? '' : 's'}${b.acc !== null ? ` · ${Math.round(b.acc)}% acc` : ''}`,
+        )}
+        xTicks={(i) => fmtHours(buckets[i].untilMin)}
+        series={[{ name: 'wpm', color: 'var(--series-1)', values: buckets.map((b) => b.wpm), format: (v) => String(Math.round(v)) }]}
+      />
+    </div>
+  );
 }

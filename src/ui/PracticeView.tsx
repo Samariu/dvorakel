@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { ActiveDrill } from '../App';
 import { candidatesFor, smartTargets, targetLabel, toTarget } from '../analysis/drills';
-import { weaknessReport, type StatKind, type Weakness } from '../analysis/weakness';
+import { drillEffects, type DrillEffect, type PeriodStat } from '../analysis/progress';
+import { MIN_SAMPLES, weaknessReport, type StatKind, type Weakness } from '../analysis/weakness';
 import type { Settings } from '../data/settings';
 import type { SessionRecord } from '../types';
 
@@ -17,17 +18,28 @@ const SECTIONS: { kind: StatKind; title: string; sub: string; unit: string }[] =
   { kind: 'trigrams', title: 'Letter triples', sub: 'Time across three letters, e.g. “sch”, “the”, “ung”.', unit: 'ms' },
   { kind: 'chars', title: 'Characters', sub: 'Time to reach each character and how often it is missed.', unit: 'ms' },
   { kind: 'words', title: 'Words', sub: 'Average time per character within the word.', unit: 'ms/char' },
+  {
+    kind: 'transitions',
+    title: 'Word transitions',
+    sub: 'Last letter → space → first letter of the next word, e.g. “e␣t”. Mistakes include a letter typed instead of the space.',
+    unit: 'ms',
+  },
 ];
 
 const SHOW = 10;
+
+/** ms per 1000 chars → seconds, e.g. "1.2 s". */
+const fmtCost = (ms: number) => (ms >= 95 ? `${(ms / 1000).toFixed(1)} s` : `${Math.max(1, Math.round(ms))} ms`);
 const MIN_KEYSTROKES = 400;
 
 export function PracticeView({ settings, update, sessions, onStart }: Props) {
   const lang = settings.lang;
   const report = useMemo(() => {
     if (!sessions) return null;
-    return weaknessReport(sessions.filter((s) => s.lang === lang));
+    return weaknessReport(sessions.filter((s) => s.lang === lang), lang);
   }, [sessions, lang]);
+
+  const effects = useMemo(() => (sessions ? drillEffects(sessions.filter((s) => s.lang === lang)) : []), [sessions, lang]);
 
   if (!report) return <div className="empty">Loading…</div>;
 
@@ -45,7 +57,7 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
       <h2 className="page-title">Practice · {langName}</h2>
       <p className="page-sub">
         Based on your last {report.sessions} {langName} session{report.sessions === 1 ? '' : 's'}
-        {report.abandoned > 0 && ` (${report.abandoned} of them abandoned)`}, {report.keystrokes.toLocaleString()} keystrokes. Recent sessions count more. Weakness = how much slower than your typical item, plus a penalty for mistakes.
+        {report.abandoned > 0 && ` (${report.abandoned} of them abandoned)`}, {report.keystrokes.toLocaleString()} keystrokes. Recent sessions count more; drills don't count, because repeated items look faster there than in normal text. Ranked by the time an item costs you in everyday text: how often it occurs × how much slower (or more error-prone) it is than your typical item.
         Switch EN/DE in the header.
       </p>
 
@@ -104,6 +116,52 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
           );
         })}
       </div>
+
+      {effects.length > 0 && <DrillEffectCard effects={effects} />}
+    </div>
+  );
+}
+
+const fmtRel = (p: PeriodStat) => (p.rel === null ? '–' : `${p.rel >= 1 ? '+' : ''}${Math.round((p.rel - 1) * 100)} %`);
+
+function DrillEffectCard({ effects }: { effects: DrillEffect[] }) {
+  const shown = effects.slice(0, 15);
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3>Did the drills help?</h3>
+      <p className="sub">
+        Each drilled item in normal tests, before its first drill versus after. Speed is compared with your average in the same period,
+        so general progress doesn't count as a drill effect. Careful: items get drilled because they were at their worst, so some of them
+        would look better afterwards even without drilling (regression to the mean). Look at the overall picture, not single rows.
+      </p>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>item</th>
+              <th className="num">drills</th>
+              <th className="num" title="Speed vs. your average, before the first drill">before</th>
+              <th className="num" title="Speed vs. your average, after the first drill">after</th>
+              <th className="num">errors before → after</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((e) => (
+              <tr key={`${e.kind}:${e.key}`}>
+                <td className="key">{targetLabel(e.target)}</td>
+                <td className="num">{e.drills}</td>
+                <td className="num">{e.before.samples >= MIN_SAMPLES[e.kind] ? fmtRel(e.before) : 'too few'}</td>
+                <td className="num">
+                  {e.ready ? fmtRel(e.after) : `waiting (${e.after.samples}/${MIN_SAMPLES[e.kind]} seen)`}
+                </td>
+                <td className="num">
+                  {e.ready ? `${Math.round(e.before.errRate * 100)} → ${Math.round(e.after.errRate * 100)} %` : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -116,6 +174,9 @@ function WeaknessTable({ items, unit, onDrill }: { items: Weakness[]; unit: stri
         <thead>
           <tr>
             <th>item</th>
+            <th className="num" title="Time lost per 1000 characters of everyday text (frequency × extra time, mistakes included)">
+              lost /1k chars
+            </th>
             <th className="num">{unit}</th>
             <th className="num">vs. typical</th>
             <th className="num">errors</th>
@@ -128,7 +189,10 @@ function WeaknessTable({ items, unit, onDrill }: { items: Weakness[]; unit: stri
             const rel = Math.round((w.slowness - 1) * 100);
             return (
               <tr key={w.key}>
-                <td className="key">{w.key === ' ' ? '␣' : w.key}</td>
+                <td className="key">{w.key.replace(/ /g, '␣')}</td>
+                <td className="num" title={`occurs ${w.perK < 0.1 ? '<0.1' : w.perK.toFixed(1)}× per 1000 characters`}>
+                  {fmtCost(w.cost)}
+                </td>
                 <td className="num">{Math.round(w.ms)}</td>
                 <td className="num">
                   <span className="bar-cell">

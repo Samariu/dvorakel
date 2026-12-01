@@ -186,7 +186,7 @@ export function App() {
 
       <footer className="footer">
         Dvorakel · data stays in your browser (and on your own sync server, if you set one up) · word lists from OpenSubtitles frequencies (CC BY-SA 4.0), texts from Project
-        Gutenberg
+        Gutenberg, everyday sentences from Tatoeba (CC BY 2.0 FR)
       </footer>
     </div>
   );

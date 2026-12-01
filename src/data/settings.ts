@@ -1,4 +1,4 @@
-import type { Lang, ModeSpec } from '../types';
+import type { Lang, ModeSpec, QuoteSource } from '../types';
 import { dateKey, type Goal } from '../streak/streak';
 
 export type Theme = 'system' | 'dark' | 'light';
@@ -9,6 +9,8 @@ export interface Settings {
   punctuation: boolean;
   numbers: boolean;
   noBackspace: boolean;
+  /** Quote mode: everyday sentences, old literature or both. */
+  quoteSource: QuoteSource;
   poolSize: number;
   customText: string;
   drillLength: number;
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   punctuation: false,
   numbers: false,
   noBackspace: false,
+  quoteSource: 'modern',
   poolSize: 1000,
   customText: '',
   drillLength: 50,

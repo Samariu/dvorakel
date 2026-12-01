@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
 import { drillWords, mistakeItems, repeatWords } from '../analysis/drills';
-import { generateWords, keyOf, pickQuote, quotePoolInfo, splitText } from '../content/generator';
+import { generateWords, keyOf, pickQuote, POOL_SIZES, quotePoolInfo, splitText } from '../content/generator';
 import { stashAbandoned, unstashAbandoned } from '../data/db';
 import type { Settings } from '../data/settings';
 import { keydownAction, shouldPreventKeydown, textActions, type Action } from '../engine/input';
 import { computeResult, isTyping, missedSpaceWords, wpmChars } from '../engine/metrics';
 import { TypingSession } from '../engine/session';
 import { dateKey } from '../streak/streak';
-import type { ModeSpec, QuoteLength, SessionRecord } from '../types';
+import type { ModeSpec, QuoteLength, QuoteSource, SessionRecord } from '../types';
 import { ResultsView } from './ResultsView';
 
 interface Props {
@@ -60,7 +60,7 @@ function buildTest(settings: Settings, drill: ActiveDrill | null, usedQuotes: Re
   } else if (mode.kind === 'words') {
     session = new TypingSession(generateWords(lang, mode.count, wordOpts), base);
   } else if (mode.kind === 'quote') {
-    const q = pickQuote(lang, mode.length, usedQuotes);
+    const q = pickQuote(lang, mode.length, usedQuotes, settings.quoteSource);
     source = q.source;
     quoteKey = keyOf(q);
     session = new TypingSession(splitText(q.text), base);
@@ -109,6 +109,11 @@ function inProgress(test: Test): boolean {
 const TIMES = [15, 30, 60, 120];
 const COUNTS = [10, 25, 50, 100];
 const QUOTE_LENGTHS: QuoteLength[] = ['short', 'medium', 'long', 'any'];
+const QUOTE_SOURCES: [QuoteSource, string][] = [
+  ['modern', 'modern'],
+  ['classic', 'classic'],
+  ['any', 'both'],
+];
 
 export function TestView({ settings, update, sessions, drill, setDrill, clearDrill, onSaved, usedQuotes }: Props) {
   // Quotes used in this view but maybe not yet back from the database.
@@ -208,6 +213,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
     settings.noBackspace,
     settings.poolSize,
     settings.customText,
+    settings.quoteSource,
     settings.drillLength,
     drill,
   ]);
@@ -396,7 +402,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
           ) : (
             <span className="dim" style={{ fontSize: '0.9rem', fontFamily: 'var(--font-sans)' }}>
               {settings.lang === 'de' ? 'Deutsch' : 'English'} · {drill ? 'drill' : modeText(mode)}
-              {!drill && mode.kind === 'quote' && ` · ${freshText(quotePoolInfo(settings.lang, mode.length, allUsed()))}`}
+              {!drill && mode.kind === 'quote' && ` · ${freshText(quotePoolInfo(settings.lang, mode.length, allUsed(), settings.quoteSource))}`}
               {settings.noBackspace ? ' · no backspace' : ''}
             </span>
           )}
@@ -453,6 +459,22 @@ function ConfigBar({ settings, update }: { settings: Settings; update: (p: Parti
           <div className="group">
             <Toggle label="punctuation" on={settings.punctuation} onClick={() => update({ punctuation: !settings.punctuation })} />
             <Toggle label="numbers" on={settings.numbers} onClick={() => update({ numbers: !settings.numbers })} />
+          </div>
+          <span className="sep" />
+          <div className="group" title="Draw words from the most frequent 200, 1000 or 5000">
+            {POOL_SIZES.map((n) => (
+              <Toggle key={n} label={n >= 1000 ? `${n / 1000}k` : String(n)} on={settings.poolSize === n} onClick={() => update({ poolSize: n })} />
+            ))}
+          </div>
+          <span className="sep" />
+        </>
+      )}
+      {m.kind === 'quote' && (
+        <>
+          <div className="group" title="Everyday sentences, old literature, or both">
+            {QUOTE_SOURCES.map(([src, label]) => (
+              <Toggle key={src} label={label} on={settings.quoteSource === src} onClick={() => update({ quoteSource: src })} />
+            ))}
           </div>
           <span className="sep" />
         </>

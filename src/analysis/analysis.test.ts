@@ -5,6 +5,7 @@ import type { SessionRecord } from '../types';
 import { extract, wordCore } from './extract';
 import { rankWeaknesses, weaknessReport, aggregate, weightedMedian } from './weakness';
 import { candidatesFor, drillWords, mistakeItems, repeatWords } from './drills';
+import { countFrequencies } from './frequency';
 
 /** Type `text` against `words`; `slow` maps a char to an extra delay before it. */
 function play(words: string[], text: string, slow: Record<string, number> = {}, dt = 150) {
@@ -100,6 +101,63 @@ describe('weakness ranking', () => {
     expect(info.abandoned).toBe(50);
     // The completed session is the newest completed one: full weight despite 50 newer abandoned ones.
     expect(info.agg.bigrams.get('ab')!.n).toBeCloseTo(plain.n + 50, 5);
+  });
+});
+
+describe('real cost ranking', () => {
+  it('ignores drills', () => {
+    const slow = play(['ab', 'ab'], 'ab ab', { b: 800 });
+    const drill = { ...record(slow, 2), mode: { kind: 'drill' as const, label: 'x', targets: [] } };
+    const info = aggregate([record(play(['ab', 'ab'], 'ab ab'), 1), drill]);
+    expect(info.sessions).toBe(1);
+    expect(info.agg.bigrams.get('ab')!.msSum / info.agg.bigrams.get('ab')!.msN).toBe(150);
+  });
+
+  it('ranks an equally slow but more frequent item first', () => {
+    const sessions = Array.from({ length: 6 }, (_, i) =>
+      record(play(['xa', 'yb', 'cd', 'ef', 'gh'], 'xa yb cd ef gh', { a: 300, b: 300 }), i),
+    );
+    const { agg } = aggregate(sessions);
+    const freq = (k: string) => (k === 'yb' ? 20 : 1);
+    const ranked = rankWeaknesses(agg.bigrams, 'bigrams', freq);
+    expect(ranked.map((w) => w.key).slice(0, 2)).toEqual(['yb', 'xa']);
+    expect(ranked[0].cost).toBeCloseTo(20 * ranked[1].cost, 5);
+  });
+
+  it('counts frequencies per 1000 characters with the analysis keys', () => {
+    const f = countFrequencies(['The cat sat.']);
+    // 12 characters: "the cat sat."
+    expect(f.words.get('sat')).toBeCloseTo(1000 / 12, 5);
+    expect(f.bigrams.get('th')).toBeCloseTo(1000 / 12, 5);
+    expect(f.transitions.get('e c')).toBeCloseTo(1000 / 12, 5);
+    expect(f.chars.get('T')).toBeCloseTo(1000 / 12, 5);
+  });
+});
+
+describe('word transitions', () => {
+  it('times last letter → space → first letter', () => {
+    const s = play(['the', 'cat'], 'the cat', { c: 300 });
+    const ex = extract(s.words, s.typed, s.ks);
+    expect(ex.transitions).toEqual([{ key: 'e c', ms: 600, err: false }]);
+  });
+
+  it('a letter instead of the space is a transition error', () => {
+    const s = play(['the', 'cat', 'sat'], 'thexcat sat');
+    const ex = extract(s.words, s.typed, s.ks);
+    expect(ex.transitions[0]).toEqual({ key: 'e c', err: true });
+    expect(ex.transitions).toHaveLength(2);
+  });
+
+  it('drills transitions with word pairs', () => {
+    const c = candidatesFor('en', { kind: 'transition', key: 'e t' });
+    expect(c.length).toBeGreaterThan(10);
+    for (const pair of c) {
+      const [a, b] = pair.split(' ');
+      expect(a.endsWith('e') && b.startsWith('t')).toBe(true);
+    }
+    const words = drillWords('en', [{ kind: 'transition', key: 'e t' }], 10);
+    expect(words).toHaveLength(20);
+    expect(words.every((w) => !w.includes(' '))).toBe(true);
   });
 });
 

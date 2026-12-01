@@ -11,9 +11,10 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 
 ## Features
 
-- **Tests**: time (15/30/60/120 s), word count (10/25/50/100), quotes (public-domain literature plus everyday
-  sentences), and your own pasted text. Optional punctuation and numbers.
-- **Quotes don't repeat**: about 940 in English and 1,000 in German. A quote counts as used once you type its first key (finished or
+- **Tests**: time (15/30/60/120 s), word count (10/25/50/100), quotes (*modern*: everyday sentences; *classic*:
+  public-domain literature; or both), and your own pasted text. Word tests draw from the 200, 1000 or 5000 most frequent
+  words; optional punctuation and numbers.
+- **Quotes don't repeat**: about 1,300 modern and 940 classic in English, 1,300 modern and 1,000 classic in German. A quote counts as used once you type its first key (finished or
   not). You get quotes you haven't typed yet first; the test screen shows how many of the chosen length are left.
   When all are used, it repeats the ones you typed longest ago.
 - **Error handling**: errors shown in red, backspace allowed, Ctrl+Backspace deletes a word. A letter typed where the
@@ -29,10 +30,17 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
-- **Practice tab**: your weakest letter pairs, triples, characters and words, ranked by how much slower they are than
-  your typical item, plus a penalty for mistakes. Recent sessions count more (half-life of 25 sessions). You can drill
-  any single item, the top 5 of a category, or a *smart drill* that mixes them.
-- **Stats tab**: WPM and accuracy per session with your 60/100 WPM target lines, a 10-session average, personal
+- **Practice tab**: your weakest letter pairs, triples, characters, words and **word transitions** (last letter →
+  space → first letter of the next word). They are ranked by the time they cost you in everyday text: how often the item
+  occurs (counted in the modern quotes) × how much slower than your typical item it is, with a penalty for mistakes.
+  Recent sessions count more (half-life of 25 sessions); drills don't count, because repeated items look faster there
+  than in normal text. You can drill any single item, the top 5 of a category, or a *smart drill* that mixes them.
+  **Did the drills help?** compares each drilled item in normal tests before and after its first drill, relative to your
+  average in the same period (so general progress isn't counted as a drill effect).
+- **Fatigue hint**: if the last three tests of a sitting (after at least 8 minutes of practice) are all clearly less
+  accurate than usual, the results screen suggests stopping for the day.
+- **Stats tab**: WPM and accuracy per session with your 60/100 WPM target lines, a 10-session average, *progress
+  per practice time* (speed per block of practice minutes, so gaps between days don't distort the curve), personal
   bests per mode, a practice calendar and the full session history (each session can be deleted).
 - **Restarting isn't free**: a test counts as *started* at the first keystroke. If you restart it (Tab/Esc, the
   restart button, changing a setting or the language), switch tabs or close the page before it ends, it is stored
@@ -107,3 +115,8 @@ python -m venv .venv && .venv/bin/pip install spylls
   with `--quotes-only` to rebuild just the quotes. New books are appended to the list so earlier quotes stay the
   same (the app recognises used quotes by their text).
 - **Everyday sentences** (`src/content/*/modern.json`) were written for this project.
+- **Modern quotes** (`src/content/*/tatoeba.json`, 1,250 texts per language) are sentences from
+  [Tatoeba](https://tatoeba.org), licensed **CC BY 2.0 FR** (some CC0). Only sentences by users who state they are native
+  speakers, and only if every word is in the 10k word list (so no names, typos or rare words). Several unrelated
+  sentences are joined into one text of quote length; each text names its sentence numbers and authors as source.
+  `scripts/build_tatoeba.py` rebuilds them from the Tatoeba exports (see the script for the files it needs).

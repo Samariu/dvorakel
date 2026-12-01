@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { ActiveDrill } from '../App';
 import { mistakeItems, REPEATS } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
+import { fatigued } from '../analysis/progress';
 import { isTyping } from '../engine/metrics';
 import { K_CHAR, K_MISSED_SPACE } from '../types';
 import type { SessionRecord } from '../types';
@@ -51,6 +52,10 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
   }, [r]);
 
   const repeatItems = useMemo(() => mistakeItems(r.words, r.typed, r.ks), [r]);
+  const tired = useMemo(
+    () => saved && r.mode.kind !== 'drill' && fatigued([...sessions.filter((s) => s.startedAt !== r.startedAt), r]),
+    [saved, r, sessions],
+  );
   const repeatRound = !!drill?.items;
 
   const xLabels = r.wpmSeries.map((_, i) => `${i + 1} s`);
@@ -123,6 +128,12 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
           </div>
         )}
         {repeatRound && repeatItems.length === 0 && <div className="notice">No mistakes this round.</div>}
+        {tired && (
+          <div className="notice">
+            Your last three tests were clearly less accurate than usual. Probably a good moment to stop for today: tired practice
+            mostly trains mistakes.
+          </div>
+        )}
         {!saved && <div className="notice">This test was too short to be saved.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 32 }}>

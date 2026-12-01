@@ -1,7 +1,8 @@
-import type { SessionRecord } from '../types';
+import type { Lang, SessionRecord } from '../types';
 import { extract, type Extracted, type Sample } from './extract';
+import { frequencies, perThousand } from './frequency';
 
-export type StatKind = keyof Extracted; // 'chars' | 'bigrams' | 'trigrams' | 'words'
+export type StatKind = keyof Extracted; // 'chars' | 'bigrams' | 'trigrams' | 'words' | 'transitions'
 
 export interface KeyStat {
   key: string;
@@ -42,15 +43,21 @@ function add(map: Map<string, KeyStat>, s: Sample, weight: number) {
   }
 }
 
+export const emptyAggregate = (): Aggregate => ({ chars: new Map(), bigrams: new Map(), trigrams: new Map(), words: new Map(), transitions: new Map() });
+
 /**
  * Aggregate samples over sessions, newest weighted most. `sessions` in any order.
  * Age and the session limit count completed sessions only, so restarting a lot
  * doesn't push older data out faster; an abandoned session gets the weight of
  * the next completed one after it.
+ *
+ * Drills (incl. repeat-mistakes rounds) are left out: there the same items come
+ * again and again, warmed up, so they look faster than in normal text and would
+ * drop off the list before they are fixed in real typing.
  */
 export function aggregate(sessions: SessionRecord[]): AggregateInfo {
-  const sorted = [...sessions].sort((a, b) => b.startedAt - a.startedAt);
-  const agg: Aggregate = { chars: new Map(), bigrams: new Map(), trigrams: new Map(), words: new Map() };
+  const sorted = sessions.filter((s) => s.mode.kind !== 'drill').sort((a, b) => b.startedAt - a.startedAt);
+  const agg = emptyAggregate();
   let keystrokes = 0;
   let age = 0;
   let used = 0;
@@ -79,16 +86,22 @@ export interface Weakness {
   /** Relative to the typical item of this kind: 1.3 = 30 % slower. */
   slowness: number;
   errRate: number;
-  /** Expected time cost per occurrence relative to typical (higher = weaker). */
+  /** Occurrences per 1000 characters of everyday text. */
+  perK: number;
+  /** Time lost to this item per 1000 characters of everyday text (ms): frequency × extra time, errors included. */
+  cost: number;
+  /** Ranking score (= cost). */
   score: number;
 }
 
-export const MIN_SAMPLES: Record<StatKind, number> = { chars: 8, bigrams: 5, trigrams: 4, words: 2 };
+export const MIN_SAMPLES: Record<StatKind, number> = { chars: 8, bigrams: 5, trigrams: 4, words: 2, transitions: 4 };
 
 /** Pseudo-observations pulling small samples towards the typical value. */
 const PRIOR = 3;
 /** One error costs about this many typical keystrokes (backspace, retype, hesitation). */
 const ERROR_COST = 4;
+/** Keystroke intervals one timed sample spans (words are timed per char). */
+const INTERVALS: Record<StatKind, number> = { chars: 1, bigrams: 1, trigrams: 2, words: 1, transitions: 2 };
 
 export function median(xs: number[]): number {
   if (xs.length === 0) return 0;
@@ -109,23 +122,43 @@ export function weightedMedian(pairs: [value: number, weight: number][]): number
   return sorted[sorted.length - 1][0];
 }
 
-/** Rank the weakest items of one kind (weakest first). */
-export function rankWeaknesses(map: Map<string, KeyStat>, kind: StatKind, minSamples = MIN_SAMPLES[kind]): Weakness[] {
+/**
+ * Rank the weakest items of one kind (weakest first) by the time they cost in
+ * everyday text: how often they occur × how much slower (and more error-prone)
+ * they are than your typical item. `freq` gives occurrences per 1000 chars.
+ */
+export function rankWeaknesses(
+  map: Map<string, KeyStat>,
+  kind: StatKind,
+  freq: (key: string) => number = () => 1,
+  minSamples = MIN_SAMPLES[kind],
+): Weakness[] {
   // Typical latency: median over all timed samples (each key weighted by its sample count).
   const timed = [...map.values()].filter((s) => s.msN > 0);
   const baseline = weightedMedian(timed.map((s) => [s.msSum / s.msN, s.msN]));
   if (!baseline) return [];
+  let errSum = 0;
+  let nSum = 0;
+  for (const s of map.values()) {
+    errSum += s.err;
+    nSum += s.n;
+  }
+  const typicalErr = nSum ? errSum / nSum : 0;
+  const keystroke = baseline / INTERVALS[kind];
   const res: Weakness[] = [];
   for (const s of map.values()) {
     if (s.n < minSamples) continue;
     const ms = (s.msSum + PRIOR * baseline) / (s.msN + PRIOR);
-    const errRate = (s.err + 0.02 * PRIOR) / (s.n + PRIOR);
+    const errRate = (s.err + typicalErr * PRIOR) / (s.n + PRIOR);
     const slowness = ms / baseline;
-    const score = slowness + ERROR_COST * errRate;
-    res.push({ key: s.key, kind, samples: s.n, ms, slowness, errRate, score });
+    const slowPart = Math.max(0, ms - baseline) * (kind === 'words' ? s.key.length : 1);
+    const errPart = Math.max(0, errRate - typicalErr) * ERROR_COST * keystroke;
+    const perK = freq(s.key);
+    const cost = perK * (slowPart + errPart);
+    res.push({ key: s.key, kind, samples: s.n, ms, slowness, errRate, perK, cost, score: cost });
   }
   // Only items that are actually worse than typical are weaknesses.
-  return res.filter((w) => w.slowness > 1.05 || w.errRate > 0.05).sort((a, b) => b.score - a.score);
+  return res.filter((w) => w.cost > 0 && (w.slowness > 1.02 || w.errRate > typicalErr * 1.2)).sort((a, b) => b.score - a.score);
 }
 
 export interface WeaknessReport {
@@ -136,17 +169,22 @@ export interface WeaknessReport {
   bigrams: Weakness[];
   trigrams: Weakness[];
   words: Weakness[];
+  transitions: Weakness[];
 }
 
-export function weaknessReport(sessions: SessionRecord[]): WeaknessReport {
+/** `sessions` should be of one language (`lang`); drills are ignored. */
+export function weaknessReport(sessions: SessionRecord[], lang: Lang = 'en'): WeaknessReport {
   const { agg, sessions: n, abandoned, keystrokes } = aggregate(sessions);
+  const f = frequencies(lang);
+  const rank = (kind: StatKind) => rankWeaknesses(agg[kind], kind, (k) => perThousand(f, kind, k));
   return {
     sessions: n,
     abandoned,
     keystrokes,
-    chars: rankWeaknesses(agg.chars, 'chars').filter((w) => w.key !== ' '),
-    bigrams: rankWeaknesses(agg.bigrams, 'bigrams'),
-    trigrams: rankWeaknesses(agg.trigrams, 'trigrams'),
-    words: rankWeaknesses(agg.words, 'words'),
+    chars: rank('chars').filter((w) => w.key !== ' '),
+    bigrams: rank('bigrams'),
+    trigrams: rank('trigrams'),
+    words: rank('words'),
+    transitions: rank('transitions'),
   };
 }
