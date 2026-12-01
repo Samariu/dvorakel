@@ -11,6 +11,9 @@ export type ModeSpec =
 
 export type QuoteLength = 'short' | 'medium' | 'long' | 'any';
 
+/** Which quotes to draw from: everyday sentences, old literature, or both. */
+export type QuoteSource = 'modern' | 'classic' | 'any';
+
 /** Keystroke kinds stored compactly in session records. */
 export const K_CHAR = 0;
 export const K_SPACE = 1;

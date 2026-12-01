@@ -11,9 +11,10 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 
 ## Features
 
-- **Tests**: time (15/30/60/120 s), word count (10/25/50/100), quotes (public-domain literature plus everyday
-  sentences), and your own pasted text. Optional punctuation and numbers.
-- **Quotes don't repeat**: about 940 in English and 1,000 in German. A quote counts as used once you type its first key (finished or
+- **Tests**: time (15/30/60/120 s), word count (10/25/50/100), quotes (*modern*: everyday sentences; *classic*:
+  public-domain literature; or both), and your own pasted text. Word tests draw from the 200, 1000 or 5000 most frequent
+  words; optional punctuation and numbers.
+- **Quotes don't repeat**: about 1,300 modern and 940 classic in English, 1,300 modern and 1,000 classic in German. A quote counts as used once you type its first key (finished or
   not). You get quotes you haven't typed yet first; the test screen shows how many of the chosen length are left.
   When all are used, it repeats the ones you typed longest ago.
 - **Error handling**: errors shown in red, backspace allowed, Ctrl+Backspace deletes a word. A letter typed where the
@@ -107,3 +108,8 @@ python -m venv .venv && .venv/bin/pip install spylls
   with `--quotes-only` to rebuild just the quotes. New books are appended to the list so earlier quotes stay the
   same (the app recognises used quotes by their text).
 - **Everyday sentences** (`src/content/*/modern.json`) were written for this project.
+- **Modern quotes** (`src/content/*/tatoeba.json`, 1,250 texts per language) are sentences from
+  [Tatoeba](https://tatoeba.org), licensed **CC BY 2.0 FR** (some CC0). Only sentences by users who state they are native
+  speakers, and only if every word is in the 10k word list (so no names, typos or rare words). Several unrelated
+  sentences are joined into one text of quote length; each text names its sentence numbers and authors as source.
+  `scripts/build_tatoeba.py` rebuilds them from the Tatoeba exports (see the script for the files it needs).

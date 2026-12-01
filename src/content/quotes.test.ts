@@ -30,11 +30,19 @@ describe('quote memory', () => {
     expect(quoteUsage([{ ...partial, quoteKey: keyOf(q) }]).get(keyOf(q))).toBe(5);
   });
 
-  it('has enough quotes of every length', () => {
+  it('has enough quotes of every length and source', () => {
     for (const lang of ['en', 'de'] as const) {
       for (const len of ['short', 'medium', 'long'] as const) {
-        expect(quotePoolInfo(lang, len, new Map()).total).toBeGreaterThan(150);
+        expect(quotePoolInfo(lang, len, new Map(), 'classic').total).toBeGreaterThan(150);
+        expect(quotePoolInfo(lang, len, new Map(), 'modern').total).toBeGreaterThan(200);
       }
+    }
+  });
+
+  it('draws only from the chosen source', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(pickQuote('de', 'any', new Map(), 'modern').kind).toBe('modern');
+      expect(pickQuote('en', 'medium', new Map(), 'classic').kind).toBe('literature');
     }
   });
 });
