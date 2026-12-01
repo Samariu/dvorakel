@@ -300,7 +300,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
     return () => clearInterval(id);
   }, [running, finish, test.id]);
 
-  // Typing anywhere focuses the test; Tab/Enter on the results starts the next one.
+  // Typing anywhere focuses the test; Tab/Enter/Esc on the results repeats the mistakes or starts the next test.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -308,13 +308,13 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
       if (inField) return;
       const res = resultRef.current;
       if (res) {
-        if (e.key === 'Enter' && e.shiftKey) {
+        // Mistakes have to be repeated first: the keys only start the repeat
+        // round; moving on without it takes a click on "skip".
+        if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
           const items = mistakeItems(res.words, res.typed, res.ks);
           if (items.length) repeatRef.current(items);
-        } else if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
-          e.preventDefault();
-          nextRef.current();
+          else nextRef.current();
         }
         return;
       }

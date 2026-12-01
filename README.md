@@ -23,10 +23,11 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   finished is a wrong character at that position, not a skip to the next word. There is also a *no-backspace* mode
   where mistakes can't be corrected. (A forgotten letter or space shifts your typing by one slot; typing the letter the
   caret is on gets you back in sync.) In no-backspace mode the test ends as soon as the last word is complete.
-- **Repeat mistakes**: after a test, *Repeat mistakes* (Shift+Enter) starts a short round with every word you got
-  wrong three times each, shuffled, in its exact form from the text (case and punctuation included). If you typed a letter
-  where the space belongs, the word comes back together with the next word, so the transition gets practised too.
-  Corrected mistakes count as well. After the round, Tab goes back to normal tests; any mistakes from the round can be repeated again.
+- **Repeat mistakes**: after a test with mistakes, Tab/Enter/Esc start a short round with every word you got wrong
+  three times each, shuffled, in its exact form from the text (case and punctuation included). Moving on without it
+  takes a click on *Skip*. If you typed a letter where the space belongs, the word comes back together with the next
+  word, so the transition gets practised too. Corrected mistakes count as well. Mistakes in the round have to be
+  repeated again; a clean round goes back to normal tests.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
@@ -57,8 +58,8 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Works offline**: after you have opened the Pages site once while online, the same link also loads without a
   connection (a small service worker caches the app). Online you always get the latest version.
 
-Keys: <kbd>Tab</kbd> / <kbd>Esc</kbd> restart, <kbd>Tab</kbd> / <kbd>Enter</kbd> on the results screen starts the next
-test.
+Keys: <kbd>Tab</kbd> / <kbd>Esc</kbd> restart, <kbd>Tab</kbd> / <kbd>Enter</kbd> on the results screen repeats your
+mistakes, or starts the next test if there were none.
 
 ## How the analysis works
 

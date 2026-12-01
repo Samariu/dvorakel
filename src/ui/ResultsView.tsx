@@ -137,18 +137,25 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
         {!saved && <div className="notice">This test was too short to be saved.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 32 }}>
-        {repeatItems.length > 0 && (
-          <button
-            className="btn"
-            onClick={() => onRepeat(repeatItems)}
-            title={`Each of these ${REPEATS}× in a short round: ${repeatItems.join(' · ')}`}
-          >
-            Repeat mistakes ({repeatItems.length} × {REPEATS}) <kbd>shift</kbd>+<kbd>enter</kbd>
+        {repeatItems.length > 0 ? (
+          <>
+            <button
+              className="btn primary"
+              onClick={() => onRepeat(repeatItems)}
+              title={`Each of these ${REPEATS}× in a short round: ${repeatItems.join(' · ')}`}
+              autoFocus
+            >
+              Repeat mistakes ({repeatItems.length} × {REPEATS}) <kbd>tab</kbd>
+            </button>
+            <button className="btn" onClick={onNext}>
+              Skip, {drill && !repeatRound ? 'repeat drill' : 'next test'}
+            </button>
+          </>
+        ) : (
+          <button className="btn primary" onClick={onNext} autoFocus>
+            {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
           </button>
         )}
-        <button className="btn primary" onClick={onNext} autoFocus>
-          {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
-        </button>
         {drill && !repeatRound && (
           <button className="btn" onClick={onExitDrill}>
             Exit drill
