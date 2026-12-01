@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ActiveDrill } from '../App';
+import { mistakeItems, REPEATS } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
 import { isTyping } from '../engine/metrics';
 import { K_CHAR, K_MISSED_SPACE } from '../types';
@@ -12,10 +13,12 @@ interface Props {
   sessions: SessionRecord[];
   drill: ActiveDrill | null;
   onNext: () => void;
+  /** Start a round that repeats these words (or word pairs). */
+  onRepeat: (items: string[]) => void;
   onExitDrill: () => void;
 }
 
-export function ResultsView({ result: r, sessions, drill, onNext, onExitDrill }: Props) {
+export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onExitDrill }: Props) {
   const saved = r.durationMs >= 2000 && r.ks.filter(isTyping).length >= 5;
   const previousBest = useMemo(() => {
     if (r.mode.kind === 'drill') return null;
@@ -46,6 +49,9 @@ export function ResultsView({ result: r, sessions, drill, onNext, onExitDrill }:
     }
     return [...out.keys()];
   }, [r]);
+
+  const repeatItems = useMemo(() => mistakeItems(r.words, r.typed, r.ks), [r]);
+  const repeatRound = !!drill?.items;
 
   const xLabels = r.wpmSeries.map((_, i) => `${i + 1} s`);
   const { chars } = r;
@@ -116,13 +122,23 @@ export function ResultsView({ result: r, sessions, drill, onNext, onExitDrill }:
             ))}
           </div>
         )}
+        {repeatRound && repeatItems.length === 0 && <div className="notice">No mistakes this round.</div>}
         {!saved && <div className="notice">This test was too short to be saved.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 32 }}>
+        {repeatItems.length > 0 && (
+          <button
+            className="btn"
+            onClick={() => onRepeat(repeatItems)}
+            title={`Each of these ${REPEATS}× in a short round: ${repeatItems.join(' · ')}`}
+          >
+            Repeat mistakes ({repeatItems.length} × {REPEATS}) <kbd>shift</kbd>+<kbd>enter</kbd>
+          </button>
+        )}
         <button className="btn primary" onClick={onNext} autoFocus>
-          {drill ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
+          {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
         </button>
-        {drill && (
+        {drill && !repeatRound && (
           <button className="btn" onClick={onExitDrill}>
             Exit drill
           </button>

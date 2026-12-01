@@ -4,7 +4,7 @@ import { computeResult } from '../engine/metrics';
 import type { SessionRecord } from '../types';
 import { extract, wordCore } from './extract';
 import { rankWeaknesses, weaknessReport, aggregate, weightedMedian } from './weakness';
-import { candidatesFor, drillWords } from './drills';
+import { candidatesFor, drillWords, mistakeItems, repeatWords } from './drills';
 
 /** Type `text` against `words`; `slow` maps a char to an extra delay before it. */
 function play(words: string[], text: string, slow: Record<string, number> = {}, dt = 150) {
@@ -146,5 +146,40 @@ describe('missed space (no-backspace mode)', () => {
     expect(ex.chars[3]).toEqual({ key: 'c', ms: undefined, err: false });
     expect(ex.words.find((w) => w.key === 'the')?.err).toBe(true);
     expect(ex.words.find((w) => w.key === 'the')?.ms).toBeCloseTo(150, 5);
+  });
+});
+
+describe('repeat mistakes', () => {
+  it('collects wrong words in their exact form and pairs space errors with the next word', () => {
+    const s = new TypingSession(['Hello,', 'the', 'cat', 'sat.']);
+    let t = 0;
+    for (const ch of 'Hello. thexcat sat.') s.typeChar(ch, (t += 100));
+    expect(mistakeItems(s.words, s.typed, s.ks)).toEqual(['Hello,', 'the cat']);
+  });
+
+  it('includes words whose mistake was corrected', () => {
+    const s = new TypingSession(['ab', 'cd']);
+    let t = 0;
+    for (const ch of 'ax') s.typeChar(ch, (t += 100));
+    s.backspace((t += 100));
+    for (const ch of 'b cd') s.typeChar(ch, (t += 100));
+    expect(mistakeItems(s.words, s.typed, s.ks)).toEqual(['ab']);
+  });
+
+  it('repeats each item 3 times, keeps pairs together and never repeats an item back to back', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      let x = seed;
+      const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+      const items = ['one', 'the cat', 'two'];
+      const words = repeatWords(items, 3, rnd);
+      expect(words).toHaveLength(12);
+      const joined = ` ${words.join(' ')} `;
+      expect(joined.split(' the cat ').length - 1).toBe(3);
+      for (let i = 1; i < words.length; i++) expect(words[i]).not.toBe(words[i - 1]);
+    }
+  });
+
+  it('a single mistake is simply repeated', () => {
+    expect(repeatWords(['der'], 3)).toEqual(['der', 'der', 'der']);
   });
 });

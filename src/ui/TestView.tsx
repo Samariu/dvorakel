@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
-import { drillWords } from '../analysis/drills';
+import { drillWords, mistakeItems, repeatWords } from '../analysis/drills';
 import { generateWords, keyOf, pickQuote, quotePoolInfo, splitText } from '../content/generator';
 import { stashAbandoned, unstashAbandoned } from '../data/db';
 import type { Settings } from '../data/settings';
@@ -16,6 +16,7 @@ interface Props {
   update: (p: Partial<Settings>) => void;
   sessions: SessionRecord[];
   drill: ActiveDrill | null;
+  setDrill: (d: ActiveDrill) => void;
   clearDrill: () => void;
   onSaved: (s: SessionRecord) => void;
   /** Quote key → last used, from all stored sessions (incl. abandoned). */
@@ -48,7 +49,7 @@ function buildTest(settings: Settings, drill: ActiveDrill | null, usedQuotes: Re
   let source: string | undefined;
   let quoteKey: string | undefined;
   if (drill) {
-    const words = drillWords(lang, drill.targets, settings.drillLength);
+    const words = drill.items ? repeatWords(drill.items) : drillWords(lang, drill.targets, settings.drillLength);
     session = new TypingSession(words.length ? words : ['nothing', 'to', 'drill', 'yet'], base);
   } else if (mode.kind === 'time') {
     session = new TypingSession(generateWords(lang, 100, wordOpts), {
@@ -109,7 +110,7 @@ const TIMES = [15, 30, 60, 120];
 const COUNTS = [10, 25, 50, 100];
 const QUOTE_LENGTHS: QuoteLength[] = ['short', 'medium', 'long', 'any'];
 
-export function TestView({ settings, update, sessions, drill, clearDrill, onSaved, usedQuotes }: Props) {
+export function TestView({ settings, update, sessions, drill, setDrill, clearDrill, onSaved, usedQuotes }: Props) {
   // Quotes used in this view but maybe not yet back from the database.
   const localUsed = useRef(new Map<string, number>());
   const usedRef = useRef(usedQuotes);
@@ -154,6 +155,25 @@ export function TestView({ settings, update, sessions, drill, clearDrill, onSave
     setTest(buildTest(settingsRef.current, drillRef.current, allUsed()));
     setTimeout(focusInput, 0);
   }, [focusInput, abandonCurrent, allUsed]);
+
+  /** After a repeat round, "next" leaves it; after anything else it builds a new test of the same kind. */
+  const next = useCallback(() => {
+    if (drillRef.current?.items) clearDrill();
+    else restart();
+  }, [restart, clearDrill]);
+
+  const repeatMistakes = useCallback(
+    (items: string[]) => {
+      // The same mistakes again: the drill doesn't change, so rebuild directly.
+      if (JSON.stringify(drillRef.current?.items) === JSON.stringify(items)) restart();
+      else setDrill({ label: 'your mistakes', targets: items.map((key) => ({ kind: 'word', key })), items });
+    },
+    [setDrill, restart],
+  );
+  const nextRef = useRef(next);
+  nextRef.current = next;
+  const repeatRef = useRef(repeatMistakes);
+  repeatRef.current = repeatMistakes;
 
   // Leaving the Test tab mid-test abandons it.
   useEffect(() => abandonCurrent, [abandonCurrent]);
@@ -280,10 +300,15 @@ export function TestView({ settings, update, sessions, drill, clearDrill, onSave
       const target = e.target as HTMLElement;
       const inField = target.closest('input, textarea, select, [contenteditable]') && target !== inputRef.current;
       if (inField) return;
-      if (resultRef.current) {
-        if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
+      const res = resultRef.current;
+      if (res) {
+        if (e.key === 'Enter' && e.shiftKey) {
           e.preventDefault();
-          restart();
+          const items = mistakeItems(res.words, res.typed, res.ks);
+          if (items.length) repeatRef.current(items);
+        } else if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          nextRef.current();
         }
         return;
       }
@@ -312,7 +337,8 @@ export function TestView({ settings, update, sessions, drill, clearDrill, onSave
       <ResultsView
         result={result}
         sessions={sessions}
-        onNext={restart}
+        onNext={next}
+        onRepeat={repeatMistakes}
         drill={drill}
         onExitDrill={() => {
           clearDrill();
@@ -335,14 +361,18 @@ export function TestView({ settings, update, sessions, drill, clearDrill, onSave
           <span className="drill-banner" style={{ margin: 0 }}>
             Drill: <b>{drill.label}</b>
           </span>
-          <span className="sep" />
-          <div className="group">
-            {[25, 50, 100].map((n) => (
-              <button key={n} className={`opt ${settings.drillLength === n ? 'on' : ''}`} onClick={() => update({ drillLength: n })}>
-                {n}
-              </button>
-            ))}
-          </div>
+          {!drill.items && (
+            <>
+              <span className="sep" />
+              <div className="group">
+                {[25, 50, 100].map((n) => (
+                  <button key={n} className={`opt ${settings.drillLength === n ? 'on' : ''}`} onClick={() => update({ drillLength: n })}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <span className="sep" />
           <Toggle label="no backspace" on={settings.noBackspace} onClick={() => update({ noBackspace: !settings.noBackspace })} />
           <span className="sep" />
