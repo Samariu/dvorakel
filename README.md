@@ -30,10 +30,17 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
-- **Practice tab**: your weakest letter pairs, triples, characters and words, ranked by how much slower they are than
-  your typical item, plus a penalty for mistakes. Recent sessions count more (half-life of 25 sessions). You can drill
-  any single item, the top 5 of a category, or a *smart drill* that mixes them.
-- **Stats tab**: WPM and accuracy per session with your 60/100 WPM target lines, a 10-session average, personal
+- **Practice tab**: your weakest letter pairs, triples, characters, words and **word transitions** (last letter →
+  space → first letter of the next word). They are ranked by the time they cost you in everyday text: how often the item
+  occurs (counted in the modern quotes) × how much slower than your typical item it is, with a penalty for mistakes.
+  Recent sessions count more (half-life of 25 sessions); drills don't count, because repeated items look faster there
+  than in normal text. You can drill any single item, the top 5 of a category, or a *smart drill* that mixes them.
+  **Did the drills help?** compares each drilled item in normal tests before and after its first drill, relative to your
+  average in the same period (so general progress isn't counted as a drill effect).
+- **Fatigue hint**: if the last three tests of a sitting (after at least 8 minutes of practice) are all clearly less
+  accurate than usual, the results screen suggests stopping for the day.
+- **Stats tab**: WPM and accuracy per session with your 60/100 WPM target lines, a 10-session average, *progress
+  per practice time* (speed per block of practice minutes, so gaps between days don't distort the curve), personal
   bests per mode, a practice calendar and the full session history (each session can be deleted).
 - **Restarting isn't free**: a test counts as *started* at the first keystroke. If you restart it (Tab/Esc, the
   restart button, changing a setting or the language), switch tabs or close the page before it ends, it is stored

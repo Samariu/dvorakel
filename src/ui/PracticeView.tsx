@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { ActiveDrill } from '../App';
 import { candidatesFor, smartTargets, targetLabel, toTarget } from '../analysis/drills';
-import { weaknessReport, type StatKind, type Weakness } from '../analysis/weakness';
+import { drillEffects, type DrillEffect, type PeriodStat } from '../analysis/progress';
+import { MIN_SAMPLES, weaknessReport, type StatKind, type Weakness } from '../analysis/weakness';
 import type { Settings } from '../data/settings';
 import type { SessionRecord } from '../types';
 
@@ -37,6 +38,8 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
     if (!sessions) return null;
     return weaknessReport(sessions.filter((s) => s.lang === lang), lang);
   }, [sessions, lang]);
+
+  const effects = useMemo(() => (sessions ? drillEffects(sessions.filter((s) => s.lang === lang)) : []), [sessions, lang]);
 
   if (!report) return <div className="empty">Loading…</div>;
 
@@ -112,6 +115,52 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
             </div>
           );
         })}
+      </div>
+
+      {effects.length > 0 && <DrillEffectCard effects={effects} />}
+    </div>
+  );
+}
+
+const fmtRel = (p: PeriodStat) => (p.rel === null ? '–' : `${p.rel >= 1 ? '+' : ''}${Math.round((p.rel - 1) * 100)} %`);
+
+function DrillEffectCard({ effects }: { effects: DrillEffect[] }) {
+  const shown = effects.slice(0, 15);
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3>Did the drills help?</h3>
+      <p className="sub">
+        Each drilled item in normal tests, before its first drill versus after. Speed is compared with your average in the same period,
+        so general progress doesn't count as a drill effect. Careful: items get drilled because they were at their worst, so some of them
+        would look better afterwards even without drilling (regression to the mean). Look at the overall picture, not single rows.
+      </p>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>item</th>
+              <th className="num">drills</th>
+              <th className="num" title="Speed vs. your average, before the first drill">before</th>
+              <th className="num" title="Speed vs. your average, after the first drill">after</th>
+              <th className="num">errors before → after</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((e) => (
+              <tr key={`${e.kind}:${e.key}`}>
+                <td className="key">{targetLabel(e.target)}</td>
+                <td className="num">{e.drills}</td>
+                <td className="num">{e.before.samples >= MIN_SAMPLES[e.kind] ? fmtRel(e.before) : 'too few'}</td>
+                <td className="num">
+                  {e.ready ? fmtRel(e.after) : `waiting (${e.after.samples}/${MIN_SAMPLES[e.kind]} seen)`}
+                </td>
+                <td className="num">
+                  {e.ready ? `${Math.round(e.before.errRate * 100)} → ${Math.round(e.after.errRate * 100)} %` : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
