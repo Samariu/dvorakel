@@ -1,5 +1,5 @@
 import { capitalise, dictionary, pick, type Rng } from '../content/generator';
-import type { DrillTarget, Lang } from '../types';
+import { K_CHAR, K_MISSED_SPACE, type DrillTarget, type Keystroke, type Lang } from '../types';
 import type { Weakness, WeaknessReport } from './weakness';
 
 const LETTER = /\p{L}/u;
@@ -100,4 +100,61 @@ export function smartTargets(r: WeaknessReport): DrillTarget[] {
 
 export function targetLabel(t: DrillTarget): string {
   return t.kind === 'word' ? t.key : t.kind === 'char' ? `“${t.key}”` : `-${t.key}-`;
+}
+
+/** How often each mistake comes back in a repeat round. */
+export const REPEATS = 3;
+
+/**
+ * What to repeat after a test, in the exact form from the text (case and
+ * punctuation included). A word with a wrong letter comes back alone; a letter
+ * typed where the space belongs comes back with the next word, so the
+ * transition gets trained too.
+ */
+export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]): string[] {
+  const single = new Set<number>();
+  const pair = new Set<number>();
+  typed.forEach((t, i) => {
+    if (words[i] !== undefined && t !== words[i] && i < typed.length - 1) single.add(i);
+  });
+  for (const [, w, c, kind, ch] of ks) {
+    const target = words[w];
+    if (target === undefined) continue;
+    if (kind === K_MISSED_SPACE) pair.add(w);
+    else if (kind === K_CHAR && (c >= target.length || target[c] !== ch)) single.add(w);
+  }
+  const out = new Set<string>();
+  const idx = [...new Set([...single, ...pair])].sort((a, b) => a - b);
+  for (const i of idx) {
+    out.add(pair.has(i) && words[i + 1] !== undefined ? `${words[i]} ${words[i + 1]}` : words[i]);
+  }
+  return [...out];
+}
+
+/**
+ * Each item `reps` times, shuffled so that no item (and, where possible, no
+ * word) follows itself. Returns the words to type.
+ */
+export function repeatWords(items: string[], reps = REPEATS, rnd: Rng = Math.random): string[] {
+  const rem = new Map([...new Set(items)].map((i) => [i, reps]));
+  let total = rem.size * reps;
+  const first = (i: string) => i.split(' ')[0];
+  const last = (i: string) => i.split(' ').at(-1);
+  const out: string[] = [];
+  let prev: string | null = null;
+  while (total > 0) {
+    const left = [...rem.keys()].filter((k) => rem.get(k)! > 0);
+    const notPrev = left.filter((k) => k !== prev);
+    const noRepeat = notPrev.filter((k) => prev === null || first(k) !== last(prev));
+    const pool = noRepeat.length ? noRepeat : notPrev.length ? notPrev : left;
+    // An item that needs more than half of the remaining slots has to go now,
+    // or it would end up next to itself.
+    const forced = pool.find((k) => rem.get(k)! * 2 > total);
+    const k = forced ?? pool[Math.floor(rnd() * pool.length)];
+    out.push(k);
+    rem.set(k, rem.get(k)! - 1);
+    total--;
+    prev = k;
+  }
+  return out.flatMap((i) => i.split(' '));
 }

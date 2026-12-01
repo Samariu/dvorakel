@@ -16,6 +16,8 @@ type Tab = 'test' | 'practice' | 'stats' | 'settings';
 export interface ActiveDrill {
   label: string;
   targets: DrillTarget[];
+  /** Repeat round: these exact words (or word pairs) a few times each, instead of generated text. */
+  items?: string[];
 }
 
 const TABS: { id: Tab; label: string }[] = [
@@ -172,6 +174,7 @@ export function App() {
             update={update}
             sessions={completed}
             drill={drill}
+            setDrill={setDrill}
             clearDrill={() => setDrill(null)}
             onSaved={onSaved}
           />
