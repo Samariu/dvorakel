@@ -355,10 +355,8 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
 
   const liveWpm =
     elapsed > 1000 ? Math.round((wpmChars(session.words, session.typed, true, missedSpaceWords(session.ks, session.typed)) / 5) * (60000 / elapsed)) : 0;
-  const progress =
-    mode.kind === 'time' && !drill
-      ? String(Math.max(0, Math.ceil((mode.seconds * 1000 - elapsed) / 1000)))
-      : `${session.wordIndex}/${session.words.length}`;
+  // Timed tests show no countdown (watching the clock distracts); others show words done.
+  const progress = mode.kind === 'time' && !drill ? null : `${session.wordIndex}/${session.words.length}`;
 
   return (
     <div>
@@ -396,7 +394,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
         <div className="live" aria-live="off">
           {session.started ? (
             <>
-              <span>{progress}</span>
+              {progress && <span>{progress}</span>}
               {settings.liveWpm && <span className="dim">{liveWpm} wpm</span>}
             </>
           ) : (
