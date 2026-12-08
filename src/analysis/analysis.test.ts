@@ -148,6 +148,13 @@ describe('word transitions', () => {
     expect(ex.transitions).toHaveLength(2);
   });
 
+  it('a forgotten space is a transition error and comes back as a word pair', () => {
+    const s = play(['the', 'cat', 'sat'], 'thecat sat');
+    const ex = extract(s.words, s.typed, s.ks);
+    expect(ex.transitions[0]).toEqual({ key: 'e c', err: true });
+    expect(mistakeItems(s.words, s.typed, s.ks)).toEqual(['the cat']);
+  });
+
   it('drills transitions with word pairs', () => {
     const c = candidatesFor('en', { kind: 'transition', key: 'e t' });
     expect(c.length).toBeGreaterThan(10);

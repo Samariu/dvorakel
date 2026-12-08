@@ -9,7 +9,7 @@ import { computeResult, isTyping, missedSpaceWords, wpmChars } from '../engine/m
 import { TypingSession } from '../engine/session';
 import { dateKey } from '../streak/streak';
 import type { ModeSpec, QuoteLength, QuoteSource, SessionRecord } from '../types';
-import { ResultsView } from './ResultsView';
+import { RESULT_LOCK_MS, ResultsView } from './ResultsView';
 
 interface Props {
   settings: Settings;
@@ -133,6 +133,8 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
   const drillRef = useRef(drill);
   drillRef.current = drill;
   const resultRef = useRef(result);
+  /** When the current results appeared (keys are ignored for a moment after that). */
+  const resultAtRef = useRef(0);
   resultRef.current = result;
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
@@ -232,6 +234,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
     t.recorded = true;
     if (t.quoteKey) localUsed.current.set(t.quoteKey, Date.now());
     const rec = buildRecord(t, false);
+    resultAtRef.current = performance.now();
     setResult(rec);
     const typedKeys = rec.ks.filter(isTyping).length;
     if (rec.durationMs >= 2000 && typedKeys >= 5) onSavedRef.current(rec);
@@ -308,6 +311,11 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
       if (inField) return;
       const res = resultRef.current;
       if (res) {
+        // Right after a test, keys typed in the flow must not start the next one.
+        if (performance.now() - resultAtRef.current < RESULT_LOCK_MS) {
+          if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') e.preventDefault();
+          return;
+        }
         // Mistakes have to be repeated first: the keys only start the repeat
         // round; moving on without it takes a click on "skip".
         if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
@@ -570,8 +578,8 @@ function Words({ session, focused, onClick }: { session: TypingSession; focused:
                   </span>
                 ))}
               {session.gaps.has(i) && (
-                <span className="gap" title="typed instead of the space">
-                  {session.gaps.get(i)}
+                <span className="gap" title={session.gaps.get(i) ? 'typed instead of the space' : 'forgotten space'}>
+                  {session.gaps.get(i) || '␣'}
                 </span>
               )}
             </span>

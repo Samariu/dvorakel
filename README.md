@@ -17,12 +17,14 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Quotes don't repeat**: about 1,300 modern and 940 classic in English, 1,300 modern and 1,000 classic in German. A quote counts as used once you type its first key (finished or
   not). You get quotes you haven't typed yet first; the test screen shows how many of the chosen length are left.
   When all are used, it repeats the ones you typed longest ago.
-- **Error handling**: errors shown in red, backspace allowed, Ctrl+Backspace deletes a word. A letter typed where the
-  space belongs takes the space's place: it is shown in red between the words, counts as one error, and the next word
-  starts empty (a space typed right after it is ignored; Backspace removes it again). A space typed before the word is
-  finished is a wrong character at that position, not a skip to the next word. There is also a *no-backspace* mode
-  where mistakes can't be corrected. (A forgotten letter or space shifts your typing by one slot; typing the letter the
-  caret is on gets you back in sync.) In no-backspace mode the test ends as soon as the last word is complete.
+- **Error handling**: errors shown in red, backspace allowed, Ctrl+Backspace deletes a word. If you forget a space
+  (the next letter you type is the first letter of the next word), that counts as one error, a red ␣ marks the gap and
+  the letter starts the next word, so the next word isn't shifted. Any other letter typed where the space belongs takes
+  the space's place: it is shown in red in the gap, counts as one error, and the next word starts empty (a space typed
+  right after it is ignored). Backspace at the start of a word goes back into either kind of gap. A space typed before
+  the word is finished is a wrong character at that position, not a skip to the next word. There is also a
+  *no-backspace* mode where mistakes can't be corrected; typing the letter the caret is on keeps you in sync. In
+  no-backspace mode the test ends as soon as the last word is complete.
 - **Repeat mistakes**: after a test with mistakes, Tab/Enter/Esc start a short round with every word you got wrong
   three times each, shuffled, in its exact form from the text (case and punctuation included). Moving on without it
   takes a click on *Skip*. If you typed a letter where the space belongs, the word comes back together with the next

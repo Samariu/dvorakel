@@ -568,6 +568,17 @@ tr.abandoned td {
   border-color: var(--error);
   color: var(--error);
 }
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transition: opacity 0.15s;
+}
+.btn:disabled:hover {
+  border-color: var(--line);
+}
+.btn.primary:disabled:hover {
+  border-color: var(--accent);
+}
 .smart {
   display: flex;
   gap: 16px;

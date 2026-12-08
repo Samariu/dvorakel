@@ -1,4 +1,4 @@
-import { K_BACK, K_CHAR, K_MISSED_SPACE, K_SPACE, K_WORD_BACK, type Keystroke } from '../types';
+import { K_BACK, K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE, K_SPACE, K_WORD_BACK, type Keystroke } from '../types';
 
 export interface SessionOptions {
   noBackspace?: boolean;
@@ -21,7 +21,7 @@ export class TypingSession {
   readonly typed: string[] = [''];
   wordIndex = 0;
   readonly ks: Keystroke[] = [];
-  /** Word index → letter typed in the space after it. */
+  /** Word index → letter typed in the space after it ('' for a forgotten space). */
   readonly gaps = new Map<number, string>();
   startT: number | null = null;
   endT: number | null = null;
@@ -78,9 +78,22 @@ export class TypingSession {
     }
     if (ch === ' ' && cur.length === 0) return; // no skipping words, double spaces are ignored
     const isLast = w === this.words.length - 1;
+    if (!isLast && cur.length >= target.length && ch === this.words[w + 1][0]) {
+      // Forgotten space: the letter starts the next word. One error on the
+      // space (marked in the gap), and the next word isn't shifted.
+      this.start(t);
+      this.record(t, w, cur.length, K_SKIPPED_SPACE, '');
+      this.gaps.set(w, '');
+      this.wordIndex++;
+      this.typed.push('');
+      this.maybeExtend();
+      this.record(t, w + 1, 0, K_CHAR, ch);
+      this.typed[w + 1] = ch;
+      return;
+    }
     if (!isLast && cur.length >= target.length) {
-      // A letter instead of the space takes the space's slot (one error, shown
-      // in the gap) and the next word starts empty.
+      // Any other letter instead of the space takes the space's slot (one
+      // error, shown in the gap) and the next word starts empty.
       this.start(t);
       this.record(t, w, cur.length, K_MISSED_SPACE, ch);
       this.gaps.set(w, ch);

@@ -1,5 +1,5 @@
 import { keystrokeCorrect } from '../engine/metrics';
-import { K_CHAR, K_MISSED_SPACE, K_SPACE, type Keystroke } from '../types';
+import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE, K_SPACE, type Keystroke } from '../types';
 
 /** One observation of a char / n-gram / word. `ms` only when timing is clean. */
 export interface Sample {
@@ -51,7 +51,7 @@ export function extract(words: string[], typed: string[], ks: Keystroke[]): Extr
     // A letter in the space's slot is an error on the space, which is not a
     // drillable character. (Older sessions used the letter for the next word;
     // their next keystrokes start at char 1, so only that one sample is lost.)
-    if (kind === K_MISSED_SPACE) {
+    if (kind === K_MISSED_SPACE || kind === K_SKIPPED_SPACE) {
       // …but it is an error on the transition to the next word.
       const next = words[w + 1];
       const cur = words[w];
@@ -130,7 +130,7 @@ function extractWords(words: string[], typed: string[], ks: Keystroke[], ok: boo
     if (!completed) continue;
     const idx = byWord.get(w);
     if (!idx) continue;
-    const chars = idx.filter((i) => ks[i][3] !== K_SPACE && ks[i][3] !== K_MISSED_SPACE);
+    const chars = idx.filter((i) => ks[i][3] !== K_SPACE && ks[i][3] !== K_MISSED_SPACE && ks[i][3] !== K_SKIPPED_SPACE);
     if (chars.length === 0) continue;
     const err = idx.some((i) => !ok[i]) || typed[w] !== target;
     const first = chars[0];

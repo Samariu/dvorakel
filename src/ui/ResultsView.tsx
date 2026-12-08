@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
 import { mistakeItems, REPEATS } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
 import { fatigued } from '../analysis/progress';
 import { isTyping } from '../engine/metrics';
-import { K_CHAR, K_MISSED_SPACE } from '../types';
+import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE } from '../types';
 import type { SessionRecord } from '../types';
 import { LineChart } from './charts';
 import { fmtDuration, modeLabel, pbKey } from './format';
@@ -19,7 +19,19 @@ interface Props {
   onExitDrill: () => void;
 }
 
+/** Keys and buttons are inactive this long after a test, so typing on past the end doesn't start the next one. */
+export const RESULT_LOCK_MS = 1000;
+
 export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onExitDrill }: Props) {
+  const [locked, setLocked] = useState(true);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const id = setTimeout(() => setLocked(false), RESULT_LOCK_MS);
+    return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (!locked) primaryRef.current?.focus({ preventScroll: true });
+  }, [locked]);
   const saved = r.durationMs >= 2000 && r.ks.filter(isTyping).length >= 5;
   const previousBest = useMemo(() => {
     if (r.mode.kind === 'drill') return null;
@@ -43,7 +55,7 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
       const [, wi, ci, kind, ch] = k;
       const w = r.words[wi];
       const wrongChar = kind === K_CHAR && w !== undefined && (ci >= w.length || w[ci] !== ch);
-      if (w !== undefined && (wrongChar || kind === K_MISSED_SPACE)) {
+      if (w !== undefined && (wrongChar || kind === K_MISSED_SPACE || kind === K_SKIPPED_SPACE)) {
         const key = wordCore(w) || w;
         if (!out.has(key)) out.set(key, 1);
       }
@@ -143,21 +155,22 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
               className="btn primary"
               onClick={() => onRepeat(repeatItems)}
               title={`Each of these ${REPEATS}× in a short round: ${repeatItems.join(' · ')}`}
-              autoFocus
+              ref={primaryRef}
+              disabled={locked}
             >
               Repeat mistakes ({repeatItems.length} × {REPEATS}) <kbd>tab</kbd>
             </button>
-            <button className="btn" onClick={onNext}>
+            <button className="btn" onClick={onNext} disabled={locked}>
               Skip, {drill && !repeatRound ? 'repeat drill' : 'next test'}
             </button>
           </>
         ) : (
-          <button className="btn primary" onClick={onNext} autoFocus>
+          <button className="btn primary" onClick={onNext} ref={primaryRef} disabled={locked}>
             {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
           </button>
         )}
         {drill && !repeatRound && (
-          <button className="btn" onClick={onExitDrill}>
+          <button className="btn" onClick={onExitDrill} disabled={locked}>
             Exit drill
           </button>
         )}

@@ -99,6 +99,23 @@ describe('TypingSession', () => {
     expect(r.chars).toEqual({ correct: 6, incorrect: 1, extra: 0, missed: 0 });
   });
 
+  it('a forgotten space can be fixed with backspace', () => {
+    const s = new TypingSession(['the', 'cat', 'sat']);
+    typeAll(s, 'thec\b\b cat ');
+    expect(s.gaps.size).toBe(0);
+    expect(s.typed).toEqual(['the', 'cat', '']);
+    const r = computeResult(s.words, s.typed, s.ks, 1000, true);
+    expect(r.chars.incorrect).toBe(0);
+    expect(r.acc).toBeLessThan(100);
+  });
+
+  it('only the next word\'s first letter counts as a forgotten space; other letters go into the gap', () => {
+    const s = new TypingSession(['the', 'cat']);
+    typeAll(s, 'thea');
+    expect(s.gaps.get(0)).toBe('a');
+    expect(s.typed).toEqual(['the', '']);
+  });
+
   it('a space right after a gap is ignored', () => {
     const s = new TypingSession(['the', 'cat']);
     typeAll(s, 'thex cat');
@@ -174,15 +191,16 @@ describe('no-backspace mode', () => {
     expect(r.wpm).toBeCloseTo((6 / 5) * (60000 / 600), 1);
   });
 
-  it('a forgotten space shifts the next word until the caret is followed again', () => {
+  it('a forgotten space is one error and the letter starts the next word', () => {
     const s = new TypingSession(['the', 'cat', 'sat'], { noBackspace: true });
-    // 'c' fills the gap, 'at' lands on 'ca', then the 't' the caret asks for.
-    typeAll(s, 'thecatt sat');
-    expect(s.gaps.get(0)).toBe('c');
-    expect(s.typed).toEqual(['the', 'att', 'sat']);
+    typeAll(s, 'thecat sat');
+    expect(s.typed).toEqual(['the', 'cat', 'sat']);
+    expect(s.gaps).toEqual(new Map([[0, '']]));
     expect(s.finished).toBe(true);
     const r = computeResult(s.words, s.typed, s.ks, s.elapsedMs(0), false);
-    expect(r.chars).toEqual({ correct: 7, incorrect: 3, extra: 0, missed: 0 });
+    expect(r.chars).toEqual({ correct: 9, incorrect: 1, extra: 0, missed: 0 });
+    // 10 keys pressed; the missing space counts as an 11th, wrong one for accuracy.
+    expect(r.acc).toBeCloseTo((100 * 10) / 11, 1);
   });
 
   it('ends on the last word once it is complete, even with a mistake', () => {
