@@ -1,4 +1,4 @@
-import { K_CHAR, K_MISSED_SPACE, K_SPACE, type CharCounts, type Keystroke, type SessionResult } from '../types';
+import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE, K_SPACE, type CharCounts, type Keystroke, type SessionResult } from '../types';
 
 /** Whether a keystroke typed the expected character at its position. */
 export function keystrokeCorrect(k: Keystroke, words: string[]): boolean {
@@ -27,7 +27,10 @@ export function countChars(words: string[], typed: string[], finishedByTime: boo
   return r;
 }
 
-export const isTyping = (k: Keystroke) => k[3] === K_CHAR || k[3] === K_SPACE || k[3] === K_MISSED_SPACE;
+/** Keystrokes that count for accuracy. A forgotten space counts as one wrong one. */
+export const isTyping = (k: Keystroke) => k[3] === K_CHAR || k[3] === K_SPACE || k[3] === K_MISSED_SPACE || k[3] === K_SKIPPED_SPACE;
+/** Keys actually pressed (a forgotten space isn't one). */
+const isPressed = (k: Keystroke) => isTyping(k) && k[3] !== K_SKIPPED_SPACE;
 
 /**
  * Words whose space is (still) replaced by a letter. A gap can be backspaced
@@ -36,7 +39,7 @@ export const isTyping = (k: Keystroke) => k[3] === K_CHAR || k[3] === K_SPACE ||
 export function missedSpaceWords(ks: Keystroke[], typed: string[]): Set<number> {
   const out = new Set<number>();
   for (const k of ks) {
-    if (k[3] === K_MISSED_SPACE) out.add(k[1]);
+    if (k[3] === K_MISSED_SPACE || k[3] === K_SKIPPED_SPACE) out.add(k[1]);
     else if (k[3] === K_SPACE) out.delete(k[1]);
   }
   // Backed into the gap and not left again yet.
@@ -80,7 +83,7 @@ export function computeResult(
   const correctPerSec = new Array<number>(seconds).fill(0);
   for (const k of typing) {
     const b = Math.min(seconds - 1, Math.floor(k[0] / 1000));
-    rawSeries[b]++;
+    if (isPressed(k)) rawSeries[b]++;
     if (keystrokeCorrect(k, words)) correctPerSec[b]++;
     else errSeries[b]++;
   }
@@ -98,7 +101,7 @@ export function computeResult(
   const full = seconds > 2 ? rawPerSec.slice(0, -1) : rawPerSec;
   return {
     wpm: round1(perMinute(wpmChars(words, typed, finishedByTime, missedSpace), durationMs)),
-    raw: round1(perMinute(typing.length, durationMs)),
+    raw: round1(perMinute(typing.filter(isPressed).length, durationMs)),
     acc: typing.length ? round1((100 * correctKs) / typing.length) : 0,
     consistency: round1(consistency(full)),
     durationMs: Math.round(durationMs),

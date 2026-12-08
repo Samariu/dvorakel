@@ -578,8 +578,8 @@ function Words({ session, focused, onClick }: { session: TypingSession; focused:
                   </span>
                 ))}
               {session.gaps.has(i) && (
-                <span className="gap" title="typed instead of the space">
-                  {session.gaps.get(i)}
+                <span className="gap" title={session.gaps.get(i) ? 'typed instead of the space' : 'forgotten space'}>
+                  {session.gaps.get(i) || '␣'}
                 </span>
               )}
             </span>

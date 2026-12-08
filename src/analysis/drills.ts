@@ -1,5 +1,5 @@
 import { capitalise, dictionary, pick, type Rng } from '../content/generator';
-import { K_CHAR, K_MISSED_SPACE, type DrillTarget, type Keystroke, type Lang } from '../types';
+import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE, type DrillTarget, type Keystroke, type Lang } from '../types';
 import type { Weakness, WeaknessReport } from './weakness';
 
 const LETTER = /\p{L}/u;
@@ -141,7 +141,7 @@ export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]):
   for (const [, w, c, kind, ch] of ks) {
     const target = words[w];
     if (target === undefined) continue;
-    if (kind === K_MISSED_SPACE) pair.add(w);
+    if (kind === K_MISSED_SPACE || kind === K_SKIPPED_SPACE) pair.add(w);
     else if (kind === K_CHAR && (c >= target.length || target[c] !== ch)) single.add(w);
   }
   const out = new Set<string>();

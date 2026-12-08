@@ -27,6 +27,12 @@ export const K_WORD_BACK = 3;
  * first character of word `w + 1` instead.
  */
 export const K_MISSED_SPACE = 4;
+/**
+ * A forgotten space: the letter typed after a complete word was the first
+ * letter of the next word. Recorded as this marker (one error on the space of
+ * word `w`, no character) followed by a K_CHAR at char 0 of word `w + 1`.
+ */
+export const K_SKIPPED_SPACE = 5;
 
 /**
  * One keystroke: [ms since test start, word index, char index (position in the

@@ -4,7 +4,7 @@ import { mistakeItems, REPEATS } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
 import { fatigued } from '../analysis/progress';
 import { isTyping } from '../engine/metrics';
-import { K_CHAR, K_MISSED_SPACE } from '../types';
+import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE } from '../types';
 import type { SessionRecord } from '../types';
 import { LineChart } from './charts';
 import { fmtDuration, modeLabel, pbKey } from './format';
@@ -55,7 +55,7 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
       const [, wi, ci, kind, ch] = k;
       const w = r.words[wi];
       const wrongChar = kind === K_CHAR && w !== undefined && (ci >= w.length || w[ci] !== ch);
-      if (w !== undefined && (wrongChar || kind === K_MISSED_SPACE)) {
+      if (w !== undefined && (wrongChar || kind === K_MISSED_SPACE || kind === K_SKIPPED_SPACE)) {
         const key = wordCore(w) || w;
         if (!out.has(key)) out.set(key, 1);
       }
