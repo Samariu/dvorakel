@@ -52,7 +52,9 @@ function layeredSeries(name: string, values: number[], l: ChartLayers, format: (
 const PB_MODES = ['time 15', 'time 30', 'time 60', 'time 120', 'words 10', 'words 25', 'words 50', 'words 100'];
 
 export function StatsView({ settings, update, sessions, streak, onChanged }: Props) {
-  const [lang, setLang] = useState<LangFilter>('all');
+  const [lang, setLang] = useState<LangFilter>('en');
+  /** How many recent sessions the average tiles cover (compared with the same number before them). */
+  const [win, setWin] = useState<10 | 100>(100);
   const [kind, setKind] = useState<KindFilter>('tests');
   const [showAll, setShowAll] = useState(false);
 
@@ -76,10 +78,15 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
 
   const wpms = filtered.map((s) => s.wpm);
   const accs = filtered.map((s) => s.acc);
-  const last10 = filtered.slice(-10);
-  const prev10 = filtered.slice(-20, -10);
-  const avg10 = mean(last10.map((s) => s.wpm));
-  const avgPrev = mean(prev10.map((s) => s.wpm));
+  const lastN = filtered.slice(-win);
+  const prevN = filtered.slice(-2 * win, -win);
+  const avgWpm = mean(lastN.map((s) => s.wpm));
+  const avgAcc = mean(lastN.map((s) => s.acc));
+  /** Change vs the sessions before, e.g. "+3 vs previous 100" (fewer if there aren't that many). */
+  const vsPrev = (now: number, prev: number, unit = '', decimals = 0) => {
+    const d = (now - prev).toFixed(decimals);
+    return `${Number(d) >= 0 ? '+' : ''}${d}${unit} vs previous ${prevN.length}`;
+  };
   const totalMs = filtered.reduce((a, s) => a + s.durationMs, 0);
   const best = filtered.reduce<SessionRecord | null>((b, s) => (!b || s.wpm > b.wpm ? s : b), null);
 
@@ -127,9 +134,16 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
 
       <div className="filters">
         <div className="seg" role="group" aria-label="Language filter">
-          {(['all', 'en', 'de'] as LangFilter[]).map((l) => (
+          {(['en', 'de', 'all'] as LangFilter[]).map((l) => (
             <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>
               {l === 'all' ? 'both languages' : l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <div className="seg" role="group" aria-label="Averages over">
+          {([10, 100] as const).map((n) => (
+            <button key={n} className={win === n ? 'on' : ''} onClick={() => setWin(n)}>
+              last {n}
             </button>
           ))}
         </div>
@@ -154,12 +168,16 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
         />
         <Tile label="time typed" value={fmtDuration(totalMs)} />
         <Tile
-          label="avg wpm, last 10"
-          value={filtered.length ? String(Math.round(avg10)) : '–'}
-          delta={prev10.length ? `${avg10 - avgPrev >= 0 ? '+' : ''}${Math.round(avg10 - avgPrev)} vs previous 10` : undefined}
+          label={`avg wpm, last ${win}`}
+          value={filtered.length ? String(Math.round(avgWpm)) : '–'}
+          delta={prevN.length ? vsPrev(avgWpm, mean(prevN.map((s) => s.wpm))) : undefined}
         />
         <Tile label="best wpm" value={best ? String(Math.round(best.wpm)) : '–'} delta={best ? modeLabel(best.mode) : undefined} />
-        <Tile label="avg accuracy, last 10" value={filtered.length ? `${Math.round(mean(last10.map((s) => s.acc)))}%` : '–'} />
+        <Tile
+          label={`avg accuracy, last ${win}`}
+          value={filtered.length ? `${Math.round(avgAcc)}%` : '–'}
+          delta={prevN.length ? vsPrev(avgAcc, mean(prevN.map((s) => s.acc)), ' pts', 1) : undefined}
+        />
         {settings.streakEnabled && (
           <Tile label="streak" value={`${streak.current} d`} delta={`best ${streak.best} d · ${streak.freezes} freeze${streak.freezes === 1 ? '' : 's'}`} />
         )}

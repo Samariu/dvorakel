@@ -42,7 +42,9 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   average in the same period (so general progress isn't counted as a drill effect).
 - **Fatigue hint**: if the last three tests of a sitting (after at least 8 minutes of practice) are all clearly less
   accurate than usual, the results screen suggests stopping for the day.
-- **Stats tab**: WPM and accuracy per session with your 60/100 WPM target lines, a 10-session average, *progress
+- **Stats tab**: English by default (then German, then both). Average speed and accuracy over the last 100 sessions
+  (or 10) compared with the 100 (or 10) before, WPM and accuracy per session with your 60/100 WPM target lines,
+  10- and 100-session averages, *progress
   per practice time* (speed per block of practice minutes, so gaps between days don't distort the curve), personal
   bests per mode, a practice calendar and the full session history (each session can be deleted).
 - **Restarting isn't free**: a test counts as *started* at the first keystroke. If you restart it (Tab/Esc, the
