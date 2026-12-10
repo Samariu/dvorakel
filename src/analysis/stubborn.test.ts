@@ -39,6 +39,16 @@ describe('stubborn words', () => {
     expect(stubbornItems([round, clean1, wrongAgain, clean2, clean3], 'en', NOW)).toEqual([]);
   });
 
+  it('does not count a clean repeat round as a clean session', () => {
+    const round = sess(1, ['girl', 'help', 'girl', 'help'], ['girl'], true);
+    const wrongAgain = sess(2, ['a', 'girl'], ['girl']);
+    const cleanRound = sess(3, ['girl', 'girl', 'girl'], [], true);
+    const clean1 = sess(4, ['the', 'girl']);
+    expect(stubbornItems([round, wrongAgain, cleanRound, clean1], 'en', NOW)).toEqual(['girl']);
+    const clean2 = sess(5, ['girl', 'x']);
+    expect(stubbornItems([round, wrongAgain, cleanRound, clean1, clean2], 'en', NOW)).toEqual([]);
+  });
+
   it('ignores mistakes outside repeat rounds, other languages and old rounds', () => {
     expect(stubbornItems([sess(1, ['girl', 'a'], ['girl'])], 'en', NOW)).toEqual([]);
     expect(stubbornItems([sess(1, ['girl', 'a'], ['girl'], true)], 'de', NOW)).toEqual([]);

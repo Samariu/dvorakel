@@ -24,7 +24,9 @@ function occurs(s: SessionRecord, item: string): boolean {
  * Words (or word pairs) still wrong at the end of a repeat round. Instead of
  * repeating them again right away, they come back in later tests (spaced
  * repetition) until they have been typed cleanly in CLEAN_TO_RESOLVE later
- * sessions. Newest first.
+ * sessions. A clean repeat round doesn't count towards that: it is typed right
+ * after the mistake, which is what spaced repetition is meant to avoid. A
+ * mistake in one still counts. Newest first.
  */
 export function stubbornItems(sessions: SessionRecord[], lang: Lang, now = Date.now()): string[] {
   const sorted = sessions.filter((s) => s.lang === lang && now - s.startedAt < MAX_AGE_MS).sort((a, b) => a.startedAt - b.startedAt);
@@ -34,7 +36,7 @@ export function stubbornItems(sessions: SessionRecord[], lang: Lang, now = Date.
     const errs = new Set(mistakeItems(s.words, s.typed, s.ks));
     for (const [item, clean] of [...open]) {
       if (errs.has(item)) open.set(item, 0);
-      else if (occurs(s, item)) {
+      else if (!isRepeatRound(s) && occurs(s, item)) {
         if (clean + 1 >= CLEAN_TO_RESOLVE) open.delete(item);
         else open.set(item, clean + 1);
       }

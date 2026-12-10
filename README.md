@@ -32,7 +32,7 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   it, Tab/Enter/Esc go to the next test (*Repeat again* is a click away).
 - **Stubborn words**: whatever is still wrong after a repeat round comes back later instead of right away (spaced
   repetition): about one word in eight of your time and word tests is a stubborn word, also on later days, until you
-  have typed it without a mistake in two later sessions. The test screen shows how many are mixed in.
+  have typed it without a mistake in two later sessions (another repeat round does not count). The test screen shows how many are mixed in.
 - **Mix-ups** (Practice tab): letters you hit instead of each other on the first try, from your last 100 tests, both
   directions counted (e.g. o→a and a→o). Typing the next letter too early (“teh”) is left out; that is timing, not a
   mix-up. The mix-up drill uses word pairs that differ only in those letters (“lost / last”) and words that contain
