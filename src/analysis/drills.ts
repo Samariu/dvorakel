@@ -1,5 +1,6 @@
 import { capitalise, dictionary, pick, type Rng } from '../content/generator';
 import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE, type DrillTarget, type Keystroke, type Lang } from '../types';
+import { mixupCandidates, type Mixup } from './mixups';
 import type { Weakness, WeaknessReport } from './weakness';
 
 const LETTER = /\p{L}/u;
@@ -21,6 +22,8 @@ export function candidatesFor(lang: Lang, target: DrillTarget): string[] {
       return charCandidates(dict, key);
     case 'transition':
       return transitionCandidates(dict, key);
+    case 'mixup':
+      return mixupCandidates(lang, key, MAX_CANDIDATES);
   }
 }
 
@@ -107,19 +110,23 @@ export function toTarget(w: Weakness): DrillTarget {
   return { kind: TARGET_KIND[w.kind], key: w.key };
 }
 
-/** A mixed drill from the strongest signals in the report. */
-export function smartTargets(r: WeaknessReport): DrillTarget[] {
+export const mixupTarget = (m: Mixup): DrillTarget => ({ kind: 'mixup', key: m.key });
+
+/** A mixed drill from the strongest signals in the report (and your most frequent letter mix-up). */
+export function smartTargets(r: WeaknessReport, mix: Mixup[] = []): DrillTarget[] {
   return [
-    ...r.bigrams.slice(0, 3),
-    ...r.trigrams.slice(0, 2),
-    ...r.words.slice(0, 3),
-    ...r.chars.slice(0, 2),
-    ...r.transitions.slice(0, 2),
-  ].map(toTarget);
+    ...mix.slice(0, 1).map(mixupTarget),
+    ...r.bigrams.slice(0, 3).map(toTarget),
+    ...r.trigrams.slice(0, 2).map(toTarget),
+    ...r.words.slice(0, 3).map(toTarget),
+    ...r.chars.slice(0, 2).map(toTarget),
+    ...r.transitions.slice(0, 2).map(toTarget),
+  ];
 }
 
 export function targetLabel(t: DrillTarget): string {
   if (t.kind === 'transition') return t.key.replace(' ', '␣');
+  if (t.kind === 'mixup') return `${t.key[0]}/${t.key[1]}`;
   return t.kind === 'word' ? t.key : t.kind === 'char' ? `“${t.key}”` : `-${t.key}-`;
 }
 

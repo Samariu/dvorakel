@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TypingSession } from '../engine/session';
 import { computeResult } from '../engine/metrics';
 import type { ModeSpec, SessionRecord } from '../types';
-import { drillEffects, fatigued, practiceBuckets, statKey } from './progress';
+import { drillEffects, fatigue, practiceBuckets, statKey } from './progress';
 
 function play(words: string[], slow: Record<string, number> = {}, dt = 150) {
   const s = new TypingSession(words);
@@ -58,15 +58,29 @@ describe('drill effect', () => {
 
 describe('fatigue', () => {
   const history = Array.from({ length: 20 }, (_, i) => fake(i * 86_400_000, 96));
-  const sitting = (accs: number[]) => accs.map((a, i) => fake(30 * 86_400_000 + i * 90_000, a));
+  const sitting = (accs: number[], wpms: number[] = []) =>
+    accs.map((a, i) => fake(30 * 86_400_000 + i * 90_000, a, 60_000, { wpm: wpms[i] ?? 40 }));
 
-  it('fires when the last 3 tests of a warmed-up sitting are clearly worse', () => {
-    expect(fatigued([...history, ...sitting([96, 95, 97, 96, 95, 96, 96, 96, 92, 91, 90])])).toBe(true);
+  it('fires when the last 3 tests of a warmed-up sitting are clearly less accurate', () => {
+    expect(fatigue([...history, ...sitting([96, 95, 97, 96, 95, 96, 96, 94.5, 94, 95])])).toMatchObject({ kind: 'accuracy' });
+  });
+
+  it('fires when they are clearly slower than usual in the same kind of test', () => {
+    const s = sitting([96, 96, 96, 96, 96, 96, 96, 96, 96, 96], [40, 41, 40, 39, 40, 40, 40, 36, 35, 37]);
+    expect(fatigue([...history, ...s])).toMatchObject({ kind: 'speed' });
+  });
+
+  it('counts repeat rounds and drills as warm-up time', () => {
+    const drills = Array.from({ length: 7 }, (_, i) =>
+      fake(30 * 86_400_000 - 600_000 + i * 70_000, 96, 60_000, { mode: { kind: 'drill', label: 'x', targets: [] } }),
+    );
+    expect(fatigue([...history, ...sitting([96, 94, 93, 94])])).toBeNull();
+    expect(fatigue([...history, ...drills, ...sitting([96, 94, 93, 94])])).toMatchObject({ kind: 'accuracy' });
   });
 
   it('does not fire on a cold start or a single bad test', () => {
-    expect(fatigued([...history, ...sitting([90, 91, 92])])).toBe(false);
-    expect(fatigued([...history, ...sitting([96, 95, 97, 96, 95, 96, 96, 96, 96, 96, 90])])).toBe(false);
+    expect(fatigue([...history, ...sitting([90, 91, 92])])).toBeNull();
+    expect(fatigue([...history, ...sitting([96, 95, 97, 96, 95, 96, 96, 96, 96, 96, 90])])).toBeNull();
   });
 });
 

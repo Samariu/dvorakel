@@ -28,8 +28,18 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
 - **Repeat mistakes**: after a test with mistakes, Tab/Enter/Esc start a short round with every word you got wrong
   three times each, shuffled, in its exact form from the text (case and punctuation included). Moving on without it
   takes a click on *Skip*. If you typed a letter where the space belongs, the word comes back together with the next
-  word, so the transition gets practised too. Corrected mistakes count as well. Mistakes in the round have to be
-  repeated again; a clean round goes back to normal tests.
+  word, so the transition gets practised too. Corrected mistakes count as well. Only this one round is forced: after
+  it, Tab/Enter/Esc go to the next test (*Repeat again* is a click away).
+- **Stubborn words**: whatever is still wrong after a repeat round comes back later instead of right away (spaced
+  repetition): about one word in eight of your time and word tests is a stubborn word, also on later days, until you
+  have typed it without a mistake in two later sessions. The test screen shows how many are mixed in.
+- **Mix-ups** (Practice tab): letters you hit instead of each other on the first try, from your last 100 tests, both
+  directions counted (e.g. o→a and a→o). Typing the next letter too early (“teh”) is left out; that is timing, not a
+  mix-up. The mix-up drill uses word pairs that differ only in those letters (“lost / last”) and words that contain
+  both. Your top mix-up is also part of the smart drill.
+- **Tips after a test**: up to two short hints after a normal test, from rules of thumb, not research: slow down below
+  95 % accuracy; *rushed* when a test was clearly faster than usual but below 97 %; speed up after ten tests around
+  98 % or more; letters typed in the wrong order; space errors; a mix-up from your Mix-ups list that came up twice.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
@@ -40,8 +50,10 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   than in normal text. You can drill any single item, the top 5 of a category, or a *smart drill* that mixes them.
   **Did the drills help?** compares each drilled item in normal tests before and after its first drill, relative to your
   average in the same period (so general progress isn't counted as a drill effect).
-- **Fatigue hint**: if the last three tests of a sitting (after at least 8 minutes of practice) are all clearly less
-  accurate than usual, the results screen suggests stopping for the day.
+- **Fatigue hint**: if the last three tests of a sitting (after at least 6 minutes of practice; repeat rounds and drills
+  count) are clearly worse than usual, the results screen suggests a break or stopping for the day. *Worse* means
+  accuracy 1.5 points below your usual on average (with two of the three at least a point below), or speed 8 % below your
+  usual for the same kind of test.
 - **Stats tab**: English by default (then German, then both). Average speed and accuracy over the last 100 sessions
   (or 10) compared with the 100 (or 10) before, WPM and accuracy per session with your 60/100 WPM target lines,
   10- and 100-session averages, *progress
@@ -63,7 +75,10 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   connection (a small service worker caches the app). Online you always get the latest version.
 
 Keys: <kbd>Tab</kbd> / <kbd>Esc</kbd> restart, <kbd>Tab</kbd> / <kbd>Enter</kbd> on the results screen repeats your
-mistakes, or starts the next test if there were none.
+mistakes, or starts the next test if there were none (or if this was already the repeat round).
+
+Each test also stores its word pool (200/1k/5k) or quote source, so stats and *previous best* compare like with like.
+Older tests don't have it.
 
 ## How the analysis works
 
