@@ -6,6 +6,7 @@ import { useSync } from './data/useSync';
 import { computeStreak, dateKey, type DayActivity } from './streak/streak';
 import type { DrillTarget, Lang, SessionRecord } from './types';
 import { TestView } from './ui/TestView';
+import { stubbornItems } from './analysis/stubborn';
 import { PracticeView } from './ui/PracticeView';
 import { StatsView } from './ui/StatsView';
 import { SettingsView } from './ui/SettingsView';
@@ -114,6 +115,7 @@ export function App() {
 
   const completed = useMemo(() => (sessions ?? []).filter((s) => !s.abandoned), [sessions]);
   const usedQuotes = useMemo(() => quoteUsage(sessions ?? []), [sessions]);
+  const stubborn = useMemo(() => stubbornItems(completed, settings.lang), [completed, settings.lang]);
 
   const today = dateKey(new Date());
   const streak = useMemo(
@@ -170,6 +172,7 @@ export function App() {
         {tab === 'test' && sessions !== null && (
           <TestView
             usedQuotes={usedQuotes}
+            stubborn={stubborn}
             settings={settings}
             update={update}
             sessions={completed}

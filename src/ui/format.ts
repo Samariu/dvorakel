@@ -1,5 +1,11 @@
 import type { ModeSpec, SessionRecord } from '../types';
 
+/** Mode plus the word pool or quote source, where stored: "60 s · 200", "quote (medium) · modern". */
+export function sessionLabel(s: Pick<SessionRecord, 'mode' | 'poolSize' | 'quoteSource'>): string {
+  const extra = s.poolSize ? ` · ${s.poolSize >= 1000 ? `${s.poolSize / 1000}k` : s.poolSize}` : s.quoteSource ? ` · ${s.quoteSource === 'any' ? 'both' : s.quoteSource}` : '';
+  return modeLabel(s.mode) + extra;
+}
+
 export function modeKey(m: ModeSpec): string {
   switch (m.kind) {
     case 'time':
@@ -31,8 +37,8 @@ export function modeLabel(m: ModeSpec): string {
 }
 
 /** Sessions comparable for personal bests: same language, mode and settings. */
-export function pbKey(s: Pick<SessionRecord, 'lang' | 'mode' | 'punctuation' | 'numbers'>): string {
-  return `${s.lang}|${modeKey(s.mode)}|${s.punctuation ? 'p' : ''}${s.numbers ? 'n' : ''}`;
+export function pbKey(s: Pick<SessionRecord, 'lang' | 'mode' | 'punctuation' | 'numbers' | 'poolSize'>): string {
+  return `${s.lang}|${modeKey(s.mode)}|${s.punctuation ? 'p' : ''}${s.numbers ? 'n' : ''}|${s.poolSize ?? ''}`;
 }
 
 export function fmtDuration(ms: number): string {

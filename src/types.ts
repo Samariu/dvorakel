@@ -1,7 +1,8 @@
 export type Lang = 'en' | 'de';
 
 /** `transition`: last char of a word → space → first char of the next, keyed like `e t`. */
-export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word' | 'transition'; key: string };
+/** `mixup`: two letters you confuse, key = both letters sorted (e.g. "ao"). */
+export type DrillTarget = { kind: 'char' | 'bigram' | 'trigram' | 'word' | 'transition' | 'mixup'; key: string };
 
 export type ModeSpec =
   | { kind: 'time'; seconds: number }
@@ -79,6 +80,10 @@ export interface SessionRecord extends SessionResult {
   /** What was typed for each word. */
   typed: string[];
   ks: Keystroke[];
+  /** Time/word tests: size of the word pool (200, 1000, 5000). Missing on tests before it was stored. */
+  poolSize?: number;
+  /** Quote tests: which quotes were drawn from. Missing on tests before it was stored. */
+  quoteSource?: QuoteSource;
   source?: string;
   /** Quote mode: identifies the quote, so it isn't served again soon. */
   quoteKey?: string;

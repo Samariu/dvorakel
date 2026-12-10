@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ActiveDrill } from '../App';
-import { candidatesFor, smartTargets, targetLabel, toTarget } from '../analysis/drills';
+import { candidatesFor, mixupTarget, smartTargets, targetLabel, toTarget } from '../analysis/drills';
+import { mixups, type Mixup } from '../analysis/mixups';
 import { drillEffects, type DrillEffect, type PeriodStat } from '../analysis/progress';
 import { MIN_SAMPLES, weaknessReport, type StatKind, type Weakness } from '../analysis/weakness';
 import type { Settings } from '../data/settings';
@@ -40,11 +41,12 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
   }, [sessions, lang]);
 
   const effects = useMemo(() => (sessions ? drillEffects(sessions.filter((s) => s.lang === lang)) : []), [sessions, lang]);
+  const mix = useMemo(() => (sessions ? mixups(sessions, lang) : []), [sessions, lang]);
 
   if (!report) return <div className="empty">Loading…</div>;
 
   const langName = lang === 'de' ? 'German' : 'English';
-  const smart = smartTargets(report);
+  const smart = smartTargets(report, mix);
   const enough = report.keystrokes >= MIN_KEYSTROKES;
 
   const start = (label: string, targets: ReturnType<typeof toTarget>[]) => {
@@ -89,6 +91,11 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
         </div>
       </div>
 
+      <MixupCard
+        mix={mix}
+        onDrill={(ms) => start(ms.length === 1 ? `mix-up ${targetLabel(mixupTarget(ms[0]))}` : 'top mix-ups', ms.map(mixupTarget))}
+      />
+
       <div className="grid">
         {SECTIONS.map((sec) => {
           const items = report[sec.kind].slice(0, SHOW);
@@ -118,6 +125,65 @@ export function PracticeView({ settings, update, sessions, onStart }: Props) {
       </div>
 
       {effects.length > 0 && <DrillEffectCard effects={effects} />}
+    </div>
+  );
+}
+
+function MixupCard({ mix, onDrill }: { mix: Mixup[]; onDrill: (m: Mixup[]) => void }) {
+  const shown = mix.slice(0, 6);
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'start' }}>
+        <div>
+          <h3>Mix-ups</h3>
+          <p className="sub">
+            Letters you hit instead of each other on the first try, in your last 100 tests (typing the next letter too early is left
+            out: that is timing, not a mix-up). The drill uses word pairs that differ only in these letters, like “hot / hat”, and
+            words that contain both.
+          </p>
+        </div>
+        <button className="btn small" disabled={shown.length === 0} onClick={() => onDrill(shown.slice(0, 3))}>
+          Drill top 3
+        </button>
+      </div>
+      {shown.length === 0 ? (
+        <div className="empty">No letter mix-up has come up at least 3 times yet.</div>
+      ) : (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>letters</th>
+                <th className="num" title="wanted → typed">
+                  one way
+                </th>
+                <th className="num" title="wanted → typed">
+                  other way
+                </th>
+                <th className="num" title="Mix-ups per 1000 letters typed">
+                  per 1k letters
+                </th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <tr key={m.key}>
+                  <td className="key">{targetLabel(mixupTarget(m))}</td>
+                  <td className="num">{`${m.key[0]}→${m.key[1]} ${m.ab}`}</td>
+                  <td className="num">{`${m.key[1]}→${m.key[0]} ${m.ba}`}</td>
+                  <td className="num">{m.rate.toFixed(1)}</td>
+                  <td className="num">
+                    <button className="btn small" onClick={() => onDrill([m])} aria-label={`Drill ${m.key[0]} and ${m.key[1]}`}>
+                      drill
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -844,6 +844,25 @@ tr.abandoned td {
   color: var(--text-2);
   margin-top: 8px;
 }
+.results > .notice {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+}
+.coach {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border-left: 3px solid var(--series-1);
+  background: var(--surface-2, transparent);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+.coach li + li {
+  margin-top: 4px;
+}
 .footer {
   margin-top: auto;
   padding-top: 48px;

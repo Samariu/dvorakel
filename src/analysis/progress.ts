@@ -1,8 +1,8 @@
 import type { DrillTarget, SessionRecord } from '../types';
 import { extract, wordCore, type Extracted } from './extract';
-import { MIN_SAMPLES, type StatKind } from './weakness';
+import { median, MIN_SAMPLES, type StatKind } from './weakness';
 
-const STAT_KIND: Record<DrillTarget['kind'], StatKind> = {
+const STAT_KIND: Record<Exclude<DrillTarget['kind'], 'mixup'>, StatKind> = {
   char: 'chars',
   bigram: 'bigrams',
   trigram: 'trigrams',
@@ -12,6 +12,7 @@ const STAT_KIND: Record<DrillTarget['kind'], StatKind> = {
 
 /** The analysis key a drill target is measured under (null: not measurable, e.g. word pairs). */
 export function statKey(t: DrillTarget): { kind: StatKind; key: string } | null {
+  if (t.kind === 'mixup') return null;
   const kind = STAT_KIND[t.kind];
   if (t.kind === 'bigram' || t.kind === 'trigram') return { kind, key: t.key.toLowerCase() };
   if (t.kind === 'word') {
@@ -122,27 +123,50 @@ export function drillEffects(sessions: SessionRecord[]): DrillEffect[] {
 /** A new sitting starts after this long without a test. */
 const SITTING_GAP_MS = 20 * 60_000;
 
+export interface Fatigue {
+  /** What dropped: accuracy (points below usual) or speed (share below usual in the same kind of test). */
+  kind: 'accuracy' | 'speed';
+  drop: number;
+}
+
+const sameKind = (s: SessionRecord) => `${s.lang}|${JSON.stringify(s.mode)}|${s.poolSize ?? ''}|${s.punctuation ? 'p' : ''}`;
+
 /**
- * True when the last 3 normal tests of the current sitting were all clearly
- * less accurate than usual, after some practice time in that sitting (so a cold
- * start isn't mistaken for fatigue). `completed`: finished tests, any order,
- * including the one just finished.
+ * Signs of fatigue in the current sitting: its last 3 normal tests are clearly
+ * worse than usual, after some practice time in that sitting (so a cold start
+ * isn't mistaken for fatigue). Worse means accuracy on average 1.5 points below
+ * your usual (with at least 2 of the 3 a point below, so one bad test doesn't
+ * count), or speed 8 % below your usual in the same kind of test. All typing
+ * counts as practice time, repeat rounds and drills included.
+ * `sessions`: stored sessions in any order, including the one just finished.
  */
-export function fatigued(completed: SessionRecord[]): boolean {
-  const tests = completed.filter((s) => s.mode.kind !== 'drill' && !s.abandoned).sort((a, b) => a.startedAt - b.startedAt);
-  if (tests.length < 13) return false;
-  let start = tests.length - 1;
-  while (start > 0 && tests[start].startedAt - (tests[start - 1].startedAt + tests[start - 1].durationMs) < SITTING_GAP_MS) start--;
-  const sitting = tests.slice(start);
-  const last3 = sitting.slice(-3);
-  if (last3.length < 3) return false;
-  const warmMs = sitting.slice(0, -3).reduce((a, s) => a + s.durationMs, 0);
-  if (warmMs < 8 * 60_000) return false;
-  const earlier = tests.slice(0, start).slice(-50);
-  if (earlier.length < 10) return false;
-  const accs = earlier.map((s) => s.acc).sort((a, b) => a - b);
-  const usual = accs[accs.length >> 1];
-  return last3.every((s) => s.acc < usual - 2);
+export function fatigue(sessions: SessionRecord[]): Fatigue | null {
+  const all = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
+  if (!all.length) return null;
+  let start = all.length - 1;
+  while (start > 0 && all[start].startedAt - (all[start - 1].startedAt + all[start - 1].durationMs) < SITTING_GAP_MS) start--;
+  const sitting = all.slice(start);
+  const isTest = (s: SessionRecord) => s.mode.kind !== 'drill' && !s.abandoned;
+  const last3 = sitting.filter(isTest).slice(-3);
+  if (last3.length < 3) return null;
+  const warmMs = sitting.filter((s) => s.startedAt < last3[0].startedAt).reduce((a, s) => a + s.durationMs, 0);
+  if (warmMs < 6 * 60_000) return null;
+  const earlier = all.slice(0, start).filter(isTest).slice(-50);
+  if (earlier.length < 10) return null;
+
+  const usualAcc = median(earlier.map((s) => s.acc));
+  const accDrop = usualAcc - last3.reduce((a, s) => a + s.acc, 0) / 3;
+  if (accDrop >= 1.5 && last3.filter((s) => s.acc < usualAcc - 1).length >= 2) return { kind: 'accuracy', drop: accDrop };
+
+  const ratios = last3.map((s) => {
+    const same = earlier.filter((e) => sameKind(e) === sameKind(s));
+    return same.length >= 5 ? s.wpm / median(same.slice(-20).map((e) => e.wpm)) : NaN;
+  });
+  if (ratios.every((x) => !Number.isNaN(x))) {
+    const speedDrop = 1 - ratios.reduce((a, x) => a + x, 0) / 3;
+    if (speedDrop >= 0.08 && ratios.filter((x) => x < 0.95).length >= 2) return { kind: 'speed', drop: speedDrop };
+  }
+  return null;
 }
 
 export interface PracticeBucket {

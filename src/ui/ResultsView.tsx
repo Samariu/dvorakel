@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
 import { mistakeItems, REPEATS } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
-import { fatigued } from '../analysis/progress';
+import { coachTips } from '../analysis/coach';
+import { fatigue } from '../analysis/progress';
+import { REPEAT_LABEL } from '../analysis/stubborn';
 import { isTyping } from '../engine/metrics';
 import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE } from '../types';
 import type { SessionRecord } from '../types';
 import { LineChart } from './charts';
-import { fmtDuration, modeLabel, pbKey } from './format';
+import { fmtDuration, pbKey, sessionLabel } from './format';
 
 interface Props {
   result: SessionRecord;
@@ -18,6 +20,13 @@ interface Props {
   onRepeat: (items: string[]) => void;
   onExitDrill: () => void;
 }
+
+/**
+ * Very short tests are not stored (their speed is noise). Repeat rounds are,
+ * even when short: what is still wrong in them becomes a stubborn word.
+ */
+export const worthSaving = (r: SessionRecord) =>
+  r.ks.filter(isTyping).length >= 5 && (r.durationMs >= 2000 || (r.mode.kind === 'drill' && r.mode.label === REPEAT_LABEL));
 
 /** Keys and buttons are inactive this long after a test, so typing on past the end doesn't start the next one. */
 export const RESULT_LOCK_MS = 1000;
@@ -32,7 +41,7 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
   useEffect(() => {
     if (!locked) primaryRef.current?.focus({ preventScroll: true });
   }, [locked]);
-  const saved = r.durationMs >= 2000 && r.ks.filter(isTyping).length >= 5;
+  const saved = worthSaving(r);
   const previousBest = useMemo(() => {
     if (r.mode.kind === 'drill') return null;
     const key = pbKey(r);
@@ -65,9 +74,10 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
 
   const repeatItems = useMemo(() => mistakeItems(r.words, r.typed, r.ks), [r]);
   const tired = useMemo(
-    () => saved && r.mode.kind !== 'drill' && fatigued([...sessions.filter((s) => s.startedAt !== r.startedAt), r]),
+    () => (saved && r.mode.kind !== 'drill' ? fatigue([...sessions.filter((s) => s.startedAt !== r.startedAt), r]) : null),
     [saved, r, sessions],
   );
+  const tips = useMemo(() => (saved ? coachTips(r, sessions) : []), [saved, r, sessions]);
   const repeatRound = !!drill?.items;
 
   const xLabels = r.wpmSeries.map((_, i) => `${i + 1} s`);
@@ -112,7 +122,7 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
           </div>
         </div>
         <div className="small-stats">
-          <Stat label="test" value={`${r.lang.toUpperCase()} · ${modeLabel(r.mode)}`} />
+          <Stat label="test" value={`${r.lang.toUpperCase()} · ${sessionLabel(r)}`} />
           <Stat label="raw" value={String(Math.round(r.raw))} />
           <Stat label="consistency" value={`${Math.round(r.consistency)}%`} />
           <Stat
@@ -140,16 +150,31 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
           </div>
         )}
         {repeatRound && repeatItems.length === 0 && <div className="notice">No mistakes this round.</div>}
+        {repeatRound && saved && repeatItems.length > 0 && (
+          <div className="notice">
+            Still wrong: {repeatItems.join(' · ')}. Rather than drilling them again now, they come back mixed into your next time
+            and word tests (and on later days) until you have typed each cleanly twice.
+          </div>
+        )}
+        {tips.length > 0 && (
+          <ul className="coach" aria-label="Tips for the next test">
+            {tips.map((t) => (
+              <li key={t.kind}>{t.text}</li>
+            ))}
+          </ul>
+        )}
         {tired && (
           <div className="notice">
-            Your last three tests were clearly less accurate than usual. Probably a good moment to stop for today: tired practice
-            mostly trains mistakes.
+            {tired.kind === 'accuracy'
+              ? `Your last three tests were ${tired.drop.toFixed(1)} points less accurate than usual.`
+              : `Your last three tests were ${Math.round(tired.drop * 100)} % slower than usual for these tests.`}{' '}
+            Probably a good moment to stop for today, or at least take a few minutes off: tired practice mostly trains mistakes.
           </div>
         )}
         {!saved && <div className="notice">This test was too short to be saved.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 32 }}>
-        {repeatItems.length > 0 ? (
+        {repeatItems.length > 0 && !repeatRound ? (
           <>
             <button
               className="btn primary"
@@ -161,13 +186,20 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
               Repeat mistakes ({repeatItems.length} × {REPEATS}) <kbd>tab</kbd>
             </button>
             <button className="btn" onClick={onNext} disabled={locked}>
-              Skip, {drill && !repeatRound ? 'repeat drill' : 'next test'}
+              Skip, {drill ? 'repeat drill' : 'next test'}
             </button>
           </>
         ) : (
-          <button className="btn primary" onClick={onNext} ref={primaryRef} disabled={locked}>
-            {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
-          </button>
+          <>
+            <button className="btn primary" onClick={onNext} ref={primaryRef} disabled={locked}>
+              {drill && !repeatRound ? 'Repeat drill' : 'Next test'} <kbd>tab</kbd>
+            </button>
+            {repeatItems.length > 0 && (
+              <button className="btn" onClick={() => onRepeat(repeatItems)} disabled={locked}>
+                Repeat again
+              </button>
+            )}
+          </>
         )}
         {drill && !repeatRound && (
           <button className="btn" onClick={onExitDrill} disabled={locked}>

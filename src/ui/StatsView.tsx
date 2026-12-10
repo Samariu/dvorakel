@@ -6,7 +6,7 @@ import { addDays, dateKey, type StreakState } from '../streak/streak';
 import type { SessionRecord } from '../types';
 import { practiceBuckets } from '../analysis/progress';
 import { Calendar, LineChart, type CalendarDay, type Series } from './charts';
-import { fmtDate, fmtDuration, modeKey, modeLabel } from './format';
+import { fmtDate, fmtDuration, modeKey, modeLabel, sessionLabel } from './format';
 
 interface Props {
   settings: Settings;
@@ -189,7 +189,7 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
         <LineChart
           ariaLabel="WPM per session"
           height={240}
-          xLabels={filtered.map((s) => `${fmtDate(s.startedAt)} · ${s.lang.toUpperCase()} · ${modeLabel(s.mode)}`)}
+          xLabels={filtered.map((s) => `${fmtDate(s.startedAt)} · ${s.lang.toUpperCase()} · ${sessionLabel(s)}`)}
           xTicks={(i) =>
             sameDay(filtered) ? `#${i + 1}` : new Date(filtered[i].startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' })
           }
@@ -213,7 +213,7 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
             // but extend downward if a session dips below that so it isn't clipped.
             yMin={Math.min(80, ...accs)}
             yMax={100}
-            xLabels={filtered.map((s) => `${fmtDate(s.startedAt)} · ${modeLabel(s.mode)}`)}
+            xLabels={filtered.map((s) => `${fmtDate(s.startedAt)} · ${sessionLabel(s)}`)}
             onToggle={toggle('accuracy')}
             series={layeredSeries('accuracy', accs, layers.accuracy, (v) => `${v}%`)}
           />
@@ -286,7 +286,7 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
                     <td>{fmtDate(s.startedAt)}</td>
                     <td>{s.lang.toUpperCase()}</td>
                     <td>
-                      {modeLabel(s.mode)}
+                      {sessionLabel(s)}
                       {s.punctuation ? ' · punct.' : ''}
                       {s.numbers ? ' · num.' : ''}
                       {s.noBackspace ? ' · no ⌫' : ''}
