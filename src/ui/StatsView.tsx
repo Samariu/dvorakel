@@ -6,7 +6,7 @@ import { addDays, dateKey, type StreakState } from '../streak/streak';
 import type { SessionRecord } from '../types';
 import { practiceBuckets } from '../analysis/progress';
 import { Calendar, LineChart, type CalendarDay, type Series } from './charts';
-import { fmtDate, fmtDuration, modeKey, modeLabel, sessionLabel } from './format';
+import { fmtDate, fmtDuration, modeKey, modeLabel, sessionLabel, testType } from './format';
 
 interface Props {
   settings: Settings;
@@ -56,10 +56,12 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
   /** How many recent sessions the average tiles cover (compared with the same number before them). */
   const [win, setWin] = useState<10 | 100>(100);
   const [kind, setKind] = useState<KindFilter>('tests');
+  /** Only this kind of test (null: all of them). */
+  const [type, setType] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  // Everything you started (incl. abandoned) in the current filter…
-  const scoped = useMemo(
+  // Everything you started (incl. abandoned) in the current language and session type…
+  const inScope = useMemo(
     () =>
       sessions
         .filter((s) => lang === 'all' || s.lang === lang)
@@ -67,6 +69,15 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
         .sort((a, b) => a.startedAt - b.startedAt),
     [sessions, lang, kind],
   );
+  /** Kinds of test in your last 100, most frequent first. */
+  const types = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const s of inScope.slice(-100)) if (s.mode.kind !== 'drill') n.set(testType(s), (n.get(testType(s)) ?? 0) + 1);
+    return [...n].filter(([t, c]) => c >= 3 && !t.includes('?')).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
+  }, [inScope]);
+  const activeType = type !== null && types.includes(type) ? type : null;
+  // …narrowed to one kind of test…
+  const scoped = useMemo(() => (activeType ? inScope.filter((s) => testType(s) === activeType) : inScope), [inScope, activeType]);
   // …and only what you finished: speed, accuracy and bests come from these.
   const filtered = useMemo(() => scoped.filter((s) => !s.abandoned), [scoped]);
   const completedAll = useMemo(() => sessions.filter((s) => !s.abandoned), [sessions]);
@@ -155,6 +166,18 @@ export function StatsView({ settings, update, sessions, streak, onChanged }: Pro
           ))}
         </div>
       </div>
+
+      {types.length > 1 && (
+        <div className="filters">
+          <div className="seg" role="group" aria-label="Kind of test" title="Speeds of different kinds of test can't be compared. Pick one to see your real progress.">
+            {[null, ...types].map((t) => (
+              <button key={t ?? 'all'} className={activeType === t ? 'on' : ''} onClick={() => setType(t)}>
+                {t ?? 'all kinds'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="tiles">
         <Tile

@@ -131,15 +131,10 @@ export function targetLabel(t: DrillTarget): string {
 }
 
 /** How often each mistake comes back in a repeat round. */
-export const REPEATS = 3;
+export const REPEATS = 2;
 
-/**
- * What to repeat after a test, in the exact form from the text (case and
- * punctuation included). A word with a wrong letter comes back alone; a letter
- * typed where the space belongs comes back with the next word, so the
- * transition gets trained too.
- */
-export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]): string[] {
+/** Indices of words with a wrong letter, and of words whose following space went wrong. */
+function wrongIndices(words: string[], typed: string[], ks: Keystroke[]): { single: Set<number>; pair: Set<number> } {
   const single = new Set<number>();
   const pair = new Set<number>();
   typed.forEach((t, i) => {
@@ -151,6 +146,30 @@ export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]):
     if (kind === K_MISSED_SPACE || kind === K_SKIPPED_SPACE) pair.add(w);
     else if (kind === K_CHAR && (c >= target.length || target[c] !== ch)) single.add(w);
   }
+  return { single, pair };
+}
+
+/** Words with a wrong letter anywhere in the session. */
+export function wrongWords(words: string[], typed: string[], ks: Keystroke[]): Set<string> {
+  return new Set([...wrongIndices(words, typed, ks).single].map((i) => words[i]));
+}
+
+/** Words that had a wrong letter the last time they came up: a repeat round didn't fix them. */
+export function stillWrong(words: string[], typed: string[], ks: Keystroke[]): string[] {
+  const { single } = wrongIndices(words, typed, ks);
+  const last = new Map<string, number>();
+  typed.forEach((_, i) => words[i] !== undefined && last.set(words[i], i));
+  return [...last].filter(([, i]) => single.has(i)).map(([w]) => w);
+}
+
+/**
+ * What to repeat after a test, in the exact form from the text (case and
+ * punctuation included). A word with a wrong letter comes back alone; a letter
+ * typed where the space belongs comes back with the next word, so the
+ * transition gets trained too.
+ */
+export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]): string[] {
+  const { single, pair } = wrongIndices(words, typed, ks);
   const out = new Set<string>();
   const idx = [...new Set([...single, ...pair])].sort((a, b) => a - b);
   for (const i of idx) {
@@ -160,12 +179,12 @@ export function mistakeItems(words: string[], typed: string[], ks: Keystroke[]):
 }
 
 /**
- * Each item `reps` times, shuffled so that no item (and, where possible, no
- * word) follows itself. Returns the words to type.
+ * Each item `reps` times and each of `extras` once, shuffled so that no item
+ * (and, where possible, no word) follows itself. Returns the words to type.
  */
-export function repeatWords(items: string[], reps = REPEATS, rnd: Rng = Math.random): string[] {
-  const rem = new Map([...new Set(items)].map((i) => [i, reps]));
-  let total = rem.size * reps;
+export function repeatWords(items: string[], reps = REPEATS, rnd: Rng = Math.random, extras: string[] = []): string[] {
+  const rem = new Map([...extras.map((i) => [i, 1] as const), ...items.map((i) => [i, reps] as const)]);
+  let total = [...rem.values()].reduce((a, n) => a + n, 0);
   const first = (i: string) => i.split(' ')[0];
   const last = (i: string) => i.split(' ').at(-1);
   const out: string[] = [];

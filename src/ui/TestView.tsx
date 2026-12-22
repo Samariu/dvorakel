@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
-import { drillWords, mistakeItems, repeatWords } from '../analysis/drills';
-import { mixIn, REPEAT_LABEL } from '../analysis/stubborn';
+import { drillWords, REPEATS, repeatWords } from '../analysis/drills';
+import { planRound } from '../analysis/round';
+import { REPEAT_LABEL } from '../analysis/stubborn';
 import { generateWords, keyOf, pickQuote, POOL_SIZES, quotePoolInfo, splitText } from '../content/generator';
 import { stashAbandoned, unstashAbandoned } from '../data/db';
 import type { Settings } from '../data/settings';
@@ -22,8 +23,6 @@ interface Props {
   onSaved: (s: SessionRecord) => void;
   /** Quote key → last used, from all stored sessions (incl. abandoned). */
   usedQuotes: ReadonlyMap<string, number>;
-  /** Words still wrong after a repeat round; mixed into time and word tests. */
-  stubborn: string[];
 }
 
 interface Test {
@@ -44,26 +43,24 @@ let testId = 0;
 
 const CUSTOM_PLACEHOLDER = 'Paste your own text in the box above and press save.';
 
-function buildTest(settings: Settings, drill: ActiveDrill | null, usedQuotes: ReadonlyMap<string, number>, stubborn: string[] = []): Test {
+function buildTest(settings: Settings, drill: ActiveDrill | null, usedQuotes: ReadonlyMap<string, number>): Test {
   const { lang, mode } = settings;
   const wordOpts = { punctuation: settings.punctuation, numbers: settings.numbers, poolSize: settings.poolSize };
-  const gen = (n: number) => mixIn(generateWords(lang, n, wordOpts), stubborn);
   const base = { noBackspace: settings.noBackspace };
   let session: TypingSession;
   let source: string | undefined;
   let quoteKey: string | undefined;
   if (drill) {
-    const words = drill.items ? repeatWords(drill.items) : drillWords(lang, drill.targets, settings.drillLength);
+    const words = drill.items ? repeatWords(drill.items, REPEATS, Math.random, drill.extras) : drillWords(lang, drill.targets, settings.drillLength);
     session = new TypingSession(words.length ? words : ['nothing', 'to', 'drill', 'yet'], base);
   } else if (mode.kind === 'time') {
-    session = new TypingSession(gen(100), {
+    session = new TypingSession(generateWords(lang, 100, wordOpts), {
       ...base,
       timeLimitMs: mode.seconds * 1000,
-      extendWords: () => gen(60),
+      extendWords: () => generateWords(lang, 60, wordOpts),
     });
   } else if (mode.kind === 'words') {
-    // Pairs take two slots: keep the word count as chosen.
-    session = new TypingSession(gen(mode.count).slice(0, mode.count), base);
+    session = new TypingSession(generateWords(lang, mode.count, wordOpts), base);
   } else if (mode.kind === 'quote') {
     const q = pickQuote(lang, mode.length, usedQuotes, settings.quoteSource);
     source = q.source;
@@ -122,15 +119,13 @@ const QUOTE_SOURCES: [QuoteSource, string][] = [
   ['any', 'both'],
 ];
 
-export function TestView({ settings, update, sessions, drill, setDrill, clearDrill, onSaved, usedQuotes, stubborn }: Props) {
+export function TestView({ settings, update, sessions, drill, setDrill, clearDrill, onSaved, usedQuotes }: Props) {
   // Quotes used in this view but maybe not yet back from the database.
   const localUsed = useRef(new Map<string, number>());
   const usedRef = useRef(usedQuotes);
   usedRef.current = usedQuotes;
   const allUsed = useCallback(() => new Map([...usedRef.current, ...localUsed.current]), []);
-  const stubbornRef = useRef(stubborn);
-  stubbornRef.current = stubborn;
-  const [test, setTest] = useState<Test>(() => buildTest(settings, drill, allUsed(), stubborn));
+  const [test, setTest] = useState<Test>(() => buildTest(settings, drill, allUsed()));
   const [result, setResult] = useState<SessionRecord | null>(null);
   const [, force] = useReducer((x: number) => x + 1, 0);
   const [focused, setFocused] = useState(false);
@@ -168,7 +163,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
   const restart = useCallback(() => {
     abandonCurrent();
     setResult(null);
-    setTest(buildTest(settingsRef.current, drillRef.current, allUsed(), stubbornRef.current));
+    setTest(buildTest(settingsRef.current, drillRef.current, allUsed()));
     setTimeout(focusInput, 0);
   }, [focusInput, abandonCurrent, allUsed]);
 
@@ -179,13 +174,18 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
   }, [restart, clearDrill]);
 
   const repeatMistakes = useCallback(
-    (items: string[]) => {
-      // The same mistakes again: the drill doesn't change, so rebuild directly.
-      if (JSON.stringify(drillRef.current?.items) === JSON.stringify(items)) restart();
-      else setDrill({ label: REPEAT_LABEL, targets: items.map((key) => ({ kind: 'word', key })), items });
+    (items: string[], extras: string[] = []) => {
+      const cur = drillRef.current;
+      // The same round again: the drill doesn't change, so rebuild directly.
+      if (cur?.items && JSON.stringify([cur.items, cur.extras]) === JSON.stringify([items, extras])) restart();
+      else setDrill({ label: REPEAT_LABEL, targets: items.map((key) => ({ kind: 'word', key })), items, extras });
     },
     [setDrill, restart],
   );
+  // Fixed per result (the contrast pairs are random); the history may already contain it.
+  const round = useMemo(() => (result ? planRound(result, sessions) : null), [result]);
+  const roundRef = useRef(round);
+  roundRef.current = round;
   const nextRef = useRef(next);
   nextRef.current = next;
   const repeatRef = useRef(repeatMistakes);
@@ -326,11 +326,11 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
         }
         // Mistakes have to be repeated once: the keys only start the repeat
         // round; moving on without it takes a click on "skip". What is still
-        // wrong after that round comes back in later tests instead.
+        // wrong after that round comes back in rounds on later days instead.
         if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
-          const items = drillRef.current?.items ? [] : mistakeItems(res.words, res.typed, res.ks);
-          if (items.length) repeatRef.current(items);
+          const plan = drillRef.current?.items ? null : roundRef.current;
+          if (plan?.items.length) repeatRef.current(plan.items, [...plan.review, ...plan.contrast]);
           else nextRef.current();
         }
         return;
@@ -359,6 +359,7 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
     return (
       <ResultsView
         result={result}
+        round={round!}
         sessions={sessions}
         onNext={next}
         onRepeat={repeatMistakes}
@@ -418,9 +419,6 @@ export function TestView({ settings, update, sessions, drill, setDrill, clearDri
             <span className="dim" style={{ fontSize: '0.9rem', fontFamily: 'var(--font-sans)' }}>
               {settings.lang === 'de' ? 'Deutsch' : 'English'} · {drill ? 'drill' : modeText(mode)}
               {!drill && mode.kind === 'quote' && ` · ${freshText(quotePoolInfo(settings.lang, mode.length, allUsed(), settings.quoteSource))}`}
-              {!drill && (mode.kind === 'time' || mode.kind === 'words') && stubborn.length > 0 && (
-                <span title={stubborn.join(' · ')}>{` · ${stubborn.length} stubborn word${stubborn.length > 1 ? 's' : ''} mixed in`}</span>
-              )}
               {settings.noBackspace ? ' · no backspace' : ''}
             </span>
           )}

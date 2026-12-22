@@ -82,33 +82,41 @@ export function mixups(sessions: SessionRecord[], lang: Lang): Mixup[] {
 }
 
 /**
- * Words for a mix-up drill of letters a and b: first minimal pairs (words
- * that turn into another real word when one letter is swapped, like
- * "hot"/"hat"), then frequent words that contain both letters.
+ * Minimal pairs for letters a and b: words that turn into another real word
+ * when one letter is swapped, as "hot hat". Frequent words first.
  */
-export function mixupCandidates(lang: Lang, key: string, max = 40): string[] {
+export function contrastPairs(lang: Lang, key: string, max = 20): string[] {
   const [a, b] = [...key];
   const dict = dictionary(lang).slice(0, 5000);
   const known = new Set(dict);
   const out: string[] = [];
-  const add = (w: string) => {
-    if (!out.includes(w)) out.push(w);
-  };
-  for (const w of dict) {
-    if (out.length >= max / 2) break;
-    for (let i = 0; i < w.length; i++) {
-      if (w[i] !== a) continue;
-      const other = w.slice(0, i) + b + w.slice(i + 1);
-      if (known.has(other)) {
-        add(w);
-        add(other);
-        break;
-      }
-    }
-  }
+  const used = new Set<string>();
   for (const w of dict) {
     if (out.length >= max) break;
-    if (w.includes(a) && w.includes(b)) add(w);
+    if (w.length < 3 || used.has(w)) continue;
+    for (let i = 0; i < w.length; i++) {
+      const swap = w[i] === a ? b : w[i] === b ? a : null;
+      if (!swap) continue;
+      const other = w.slice(0, i) + swap + w.slice(i + 1);
+      if (!known.has(other) || used.has(other)) continue;
+      used.add(w).add(other);
+      out.push(`${w} ${other}`);
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * For a mix-up drill of letters a and b: contrast pairs (typed one right after
+ * the other), then frequent words that contain both letters.
+ */
+export function mixupCandidates(lang: Lang, key: string, max = 40): string[] {
+  const [a, b] = [...key];
+  const out = contrastPairs(lang, key, max / 2);
+  for (const w of dictionary(lang).slice(0, 5000)) {
+    if (out.length >= max) break;
+    if (w.includes(a) && w.includes(b)) out.push(w);
   }
   return out;
 }
