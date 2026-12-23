@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveDrill } from '../App';
-import { mistakeItems, REPEATS } from '../analysis/drills';
+import { REPEATS, stillWrong } from '../analysis/drills';
 import { wordCore } from '../analysis/extract';
 import { coachTips } from '../analysis/coach';
 import { fatigue } from '../analysis/progress';
+import type { RoundPlan } from '../analysis/round';
 import { REPEAT_LABEL } from '../analysis/stubborn';
 import { isTyping } from '../engine/metrics';
 import { K_CHAR, K_MISSED_SPACE, K_SKIPPED_SPACE } from '../types';
@@ -15,9 +16,11 @@ interface Props {
   result: SessionRecord;
   sessions: SessionRecord[];
   drill: ActiveDrill | null;
+  /** The round to repeat the mistakes of this test in. */
+  round: RoundPlan;
   onNext: () => void;
-  /** Start a round that repeats these words (or word pairs). */
-  onRepeat: (items: string[]) => void;
+  /** Start a round that repeats these words (or word pairs), with `extras` once each in between. */
+  onRepeat: (items: string[], extras?: string[]) => void;
   onExitDrill: () => void;
 }
 
@@ -31,7 +34,7 @@ export const worthSaving = (r: SessionRecord) =>
 /** Keys and buttons are inactive this long after a test, so typing on past the end doesn't start the next one. */
 export const RESULT_LOCK_MS = 1000;
 
-export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onExitDrill }: Props) {
+export function ResultsView({ result: r, sessions, drill, round, onNext, onRepeat, onExitDrill }: Props) {
   const [locked, setLocked] = useState(true);
   const primaryRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -72,7 +75,8 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
     return [...out.keys()];
   }, [r]);
 
-  const repeatItems = useMemo(() => mistakeItems(r.words, r.typed, r.ks), [r]);
+  const repeatItems = round.items;
+  const still = useMemo(() => stillWrong(r.words, r.typed, r.ks), [r]);
   const tired = useMemo(
     () => (saved && r.mode.kind !== 'drill' ? fatigue([...sessions.filter((s) => s.startedAt !== r.startedAt), r]) : null),
     [saved, r, sessions],
@@ -152,8 +156,9 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
         {repeatRound && repeatItems.length === 0 && <div className="notice">No mistakes this round.</div>}
         {repeatRound && saved && repeatItems.length > 0 && (
           <div className="notice">
-            Still wrong: {repeatItems.join(' · ')}. Rather than drilling them again now, they come back mixed into your next time
-            and word tests (and on later days) until you have typed each cleanly twice.
+            {still.length > 0
+              ? `Still wrong at the end: ${still.join(' · ')}. More repeats right now help little, so they come back in repeat rounds on the next days, until each was clean on two different days.`
+              : 'Every word was right the last time it came up.'}
           </div>
         )}
         {tips.length > 0 && (
@@ -171,6 +176,14 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
             Probably a good moment to stop for today, or at least take a few minutes off: tired practice mostly trains mistakes.
           </div>
         )}
+        {!repeatRound && round.review.length + round.contrast.length > 0 && (
+          <div className="notice">
+            Also in the repeat round:
+            {round.review.length > 0 && ` ${round.review.length} stubborn word${round.review.length > 1 ? 's' : ''} from earlier days (${round.review.join(' · ')})`}
+            {round.review.length > 0 && round.contrast.length > 0 && ', and'}
+            {round.contrast.length > 0 && ` word pairs for your ${round.mixup![0]}/${round.mixup![1]} mix-up (${round.contrast.join(' · ')})`}.
+          </div>
+        )}
         {!saved && <div className="notice">This test was too short to be saved.</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 32 }}>
@@ -178,7 +191,7 @@ export function ResultsView({ result: r, sessions, drill, onNext, onRepeat, onEx
           <>
             <button
               className="btn primary"
-              onClick={() => onRepeat(repeatItems)}
+              onClick={() => onRepeat(repeatItems, [...round.review, ...round.contrast])}
               title={`Each of these ${REPEATS}× in a short round: ${repeatItems.join(' · ')}`}
               ref={primaryRef}
               disabled={locked}

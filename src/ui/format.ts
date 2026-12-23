@@ -6,6 +6,17 @@ export function sessionLabel(s: Pick<SessionRecord, 'mode' | 'poolSize' | 'quote
   return modeLabel(s.mode) + extra;
 }
 
+/**
+ * Kind of test, for comparing like with like: mode, word pool or quote source,
+ * punctuation and numbers. Tests from before the pool was stored get "?".
+ */
+export function testType(s: Pick<SessionRecord, 'mode' | 'poolSize' | 'quoteSource' | 'punctuation' | 'numbers'>): string {
+  const words = s.mode.kind === 'time' || s.mode.kind === 'words';
+  const unknown = (words && !s.poolSize) || (s.mode.kind === 'quote' && !s.quoteSource);
+  const extras = words ? `${s.punctuation ? ' · punct.' : ''}${s.numbers ? ' · numbers' : ''}` : '';
+  return sessionLabel(s) + (unknown ? ' · ?' : '') + extras;
+}
+
 export function modeKey(m: ModeSpec): string {
   switch (m.kind) {
     case 'time':

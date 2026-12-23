@@ -25,21 +25,27 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   the word is finished is a wrong character at that position, not a skip to the next word. There is also a
   *no-backspace* mode where mistakes can't be corrected; typing the letter the caret is on keeps you in sync. In
   no-backspace mode the test ends as soon as the last word is complete.
-- **Repeat mistakes**: after a test with mistakes, Tab/Enter/Esc start a short round with every word you got wrong
-  three times each, shuffled, in its exact form from the text (case and punctuation included). Moving on without it
-  takes a click on *Skip*. If you typed a letter where the space belongs, the word comes back together with the next
-  word, so the transition gets practised too. Corrected mistakes count as well. Only this one round is forced: after
-  it, Tab/Enter/Esc go to the next test (*Repeat again* is a click away).
-- **Stubborn words**: whatever is still wrong after a repeat round comes back later instead of right away (spaced
-  repetition): about one word in eight of your time and word tests is a stubborn word, also on later days, until you
-  have typed it without a mistake in two later sessions. The test screen shows how many are mixed in.
+- **Repeat round**: after a test with mistakes, Tab/Enter/Esc start a short round with every word you got wrong twice,
+  shuffled, in its exact form from the text (case and punctuation included). Moving on without it takes a click on
+  *Skip*. If you typed a letter where the space belongs, the word comes back together with the next word, so the
+  transition gets practised too. Corrected mistakes count as well. Only one round is forced: after it, Tab/Enter/Esc go to
+  the next test (*Repeat again* is a click away). Two kinds of extra words ride along, once each:
+  - **Stubborn words**: words that were still wrong the last time they came up in a repeat round return in the rounds of
+    later days (spaced repetition), until you have typed them cleanly on two different days. The longest-waiting come
+    first, 2 to 6 per round.
+  - **Contrast pairs**: if you mixed up two letters in the test and the pair is on your Mix-ups list, two word pairs that
+    differ only in those letters (for several, the most frequent in that test) (“lost last”).
+
+  Rounds don't count for speed or accuracy, and tests contain nothing but words from the chosen pool, so the stats stay
+  a fair measure.
 - **Mix-ups** (Practice tab): letters you hit instead of each other on the first try, from your last 100 tests, both
   directions counted (e.g. o→a and a→o). Typing the next letter too early (“teh”) is left out; that is timing, not a
   mix-up. The mix-up drill uses word pairs that differ only in those letters (“lost / last”) and words that contain
   both. Your top mix-up is also part of the smart drill.
-- **Tips after a test**: up to two short hints after a normal test, from rules of thumb, not research: slow down below
-  95 % accuracy; *rushed* when a test was clearly faster than usual but below 97 %; speed up after ten tests around
-  98 % or more; letters typed in the wrong order; space errors; a mix-up from your Mix-ups list that came up twice.
+- **Tips after a test**: up to two short hints after a normal test, from rules of thumb, not research. Below 95 %
+  accuracy the tip depends on the cause: if at least 60 % of the mistakes came on keys slower than your median, you
+  hesitated, and the tip names the letters to work on; otherwise it says slow down. Others: *rushed* when a test was
+  clearly faster than usual but below 97 %; speed up after ten tests around 98 % or more; letters typed in the wrong order; space errors; a mix-up from your Mix-ups list that came up twice.
 - **Text size**: the typing text is 2 rem by default (about Monkeytype's size). Settings → Appearance offers 1.25 to 4.
 - **EN / DE toggle** in the header. German is strict: only `ä ö ü ß` count, `ae/oe/ue/ss` are errors. German nouns
   keep their capital letters.
@@ -54,8 +60,9 @@ Dvorak variant, including custom layouts with ä/ö/ü/ß on an AltGr layer.
   count) are clearly worse than usual, the results screen suggests a break or stopping for the day. *Worse* means
   accuracy 1.5 points below your usual on average (with two of the three at least a point below), or speed 8 % below your
   usual for the same kind of test.
-- **Stats tab**: English by default (then German, then both). Average speed and accuracy over the last 100 sessions
-  (or 10) compared with the 100 (or 10) before, WPM and accuracy per session with your 60/100 WPM target lines,
+- **Stats tab**: English by default (then German, then both). A filter for the kind of test (e.g. *60 s · 200*)
+  compares like with like, since a 1k test with punctuation is much slower than a 200-word one. Average speed and
+  accuracy over the last 100 sessions (or 10) compared with the 100 (or 10) before, WPM and accuracy per session with your 60/100 WPM target lines,
   10- and 100-session averages, *progress
   per practice time* (speed per block of practice minutes, so gaps between days don't distort the curve), personal
   bests per mode, a practice calendar and the full session history (each session can be deleted).

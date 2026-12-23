@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Keystroke, SessionRecord } from '../types';
 import { K_CHAR, K_SKIPPED_SPACE, K_SPACE } from '../types';
-import { coachTips } from './coach';
+import { coachTips, mistakePace } from './coach';
 import { mixups, slips } from './mixups';
 
 /** A session over `words`; `wrong` maps "word:pos" to the letter typed first at that position. */
@@ -49,6 +49,24 @@ describe('coach', () => {
 
   it('says slow down below 95 %', () => {
     expect(coachTips(sess(100, ['a'], {}, { acc: 93 }), history)[0].kind).toBe('slow-down');
+  });
+
+  it('blames missing key knowledge, not haste, when mistakes follow a hesitation', () => {
+    const words = ['hot', 'not', 'lot', 'got', 'the', 'and'];
+    const wrong = { '0:1': 'a', '1:1': 'e', '2:1': 'a', '3:1': 'u' };
+    /** Shift everything from each wrong key on by `ms`. */
+    const shifted = (ms: number) => {
+      const s = sess(100, words, wrong, { acc: 93 });
+      let add = 0;
+      s.ks = s.ks.map(([t, w, c, k, ch]) => {
+        if (k === K_CHAR && words[w][c] !== ch) add += ms;
+        return [t + add, w, c, k, ch];
+      });
+      return s;
+    };
+    expect(mistakePace(shifted(200))).toMatchObject({ total: 4, hesitant: 4, letters: [['o', 4]] });
+    expect(coachTips(shifted(200), history)[0].kind).toBe('unsure');
+    expect(coachTips(shifted(-50), history)[0].kind).toBe('slow-down');
   });
 
   it('says speed up after a run of very accurate tests', () => {
